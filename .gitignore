@@ -1,0 +1,45 @@
+# Gradle / Kotlin
+.gradle/
+build/
+.kotlin/
+local.properties
+*.hprof
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.moved-aside
+*.xcscmblueprint
+
+# Firmas y secretos (nunca al repo)
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.p8
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# Proyectos de Xcode generados con XcodeGen (la fuente es project.yml)
+apps/*/iosApp/*.xcodeproj/
+
+# Entorno de pruebas locales (claves generadas)
+scripts/pruebas-locales/.env
+scripts/pruebas-locales/.secretos-2fa.json
+scripts/pruebas-locales/.llave-kiosco
+
+# Claude Code: configuración personal (la del proyecto, .claude/settings.json, sí se versiona)
+.claude/settings.local.json

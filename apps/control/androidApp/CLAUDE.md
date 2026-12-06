@@ -1,0 +1,19 @@
+# Android · Control (Compose)
+
+- Flavors `local` (`mx.avantcode.control.local`, backend :5200 por `adb reverse`) y `prod`. **Para probar, siempre `installLocalDebug`.**
+- Para lanzar la app, usa `adb shell am start -n mx.avantcode.control.local/...` explícito. Sin `-n`, el emulador puede dar un ANR del System UI.
+- Antes de probar contra el backend de la Mac, corre `./scripts/backend-local.sh` (`adb reverse`). Hay que repetirlo cada vez que arranca el emulador.
+- Tema: `tema/TemaAC.kt` (Material 3 con `ColoresAC`). El lima solo va de fondo (`secondaryContainer`), nunca como texto sobre claro. Sin el tinte morado de Material.
+- Compose BOM y AGP están en `gradle/libs.versions.toml`. `modern-jetpack-compose` asume el BOM 2024: aquí mandan las versiones del catálogo.
+
+## Patrones
+- Los ViewModels son los compartidos de `apps/control/shared`. Se observan con `collectAsStateWithLifecycle`.
+- Los campos de texto usan la API nueva (`TextFieldState`, `OutlinedSecureTextField`). El patrón `value`/`onValueChange` está obsoleto en Compose 1.13.
+- Los errores se anuncian a TalkBack con `liveRegion`.
+- Una hoja con formulario lleva los botones fijos abajo con `imePadding`, fuera del scroll, y el error junto a ellos.
+
+## Trampas
+- `Icons.*.Backspace` no está en `material-icons-core`: usa `Icons.Outlined.Clear`.
+- `rememberModalBottomSheetState` está marcado como obsoleto. Se deja con `@Suppress` hasta que el reemplazo sea estable.
+- Una captura en blanco tras reinstalar en el emulador sin ventana es una superficie vieja de WindowManager, no un error de la app. Se arregla abriendo la app en frío.
+- El selector de fecha sale en el idioma del teléfono (el emulador está en inglés).

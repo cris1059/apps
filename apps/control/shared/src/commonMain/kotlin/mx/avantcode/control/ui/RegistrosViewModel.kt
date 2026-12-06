@@ -1,0 +1,211 @@
+package mx.avantcode.control.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
+import mx.avantcode.control.jornada.Correccion
+import mx.avantcode.control.jornada.CuerpoCorreccion
+import mx.avantcode.control.jornada.JornadaApi
+import mx.avantcode.control.jornada.Marcaje
+import mx.avantcode.control.jornada.MisRegistros
+import mx.avantcode.control.jornada.TextoConTono
+import mx.avantcode.control.jornada.TipoMarcaje
+import mx.avantcode.control.jornada.Tono
+import mx.avantcode.control.jornada.ZONA_EMPRESA
+import mx.avantcode.control.jornada.duracion
+import mx.avantcode.control.jornada.textoRango
+import mx.avantcode.control.sesion.SesionControl
+import mx.avantcode.control.sesion.mensajeDe
+import mx.avantcode.core.common.Resultado
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+/** Formulario «Pedir una corrección». */
+data class FormCorreccion(
+    /** El marcaje que se corrige; `null` si olvidó marcar. */
+    val idOriginal: Int? = null,
+    val tipo: TipoMarcaje = TipoMarcaje.ENTRADA,
+    /** «AAAA-MM-DD» */
+    val fecha: String,
+    /** «HH:mm» (vacío hasta que la elija). */
+    val hora: String = "",
+    val motivo: String = "",
+    val error: String? = null,
+    val enviando: Boolean = false,
+    /** Fechas permitidas: el último mes (el servidor rechaza las más antiguas). */
+    val fechaMinima: String,
+    val fechaMaxima: String,
+) {
+    val titulo: String get() = if (idOriginal != null) "Corregir este registro" else "Pedir una corrección"
+}
+
+data class RegistrosUi(
+    val desde: String,
+    val hasta: String,
+    val datos: MisRegistros? = null,
+    val correcciones: List<Correccion> = emptyList(),
+    val errorCarga: String? = null,
+    val recargando: Boolean = false,
+    /** Confirmación tras enviar una corrección. */
+    val aviso: TextoConTono? = null,
+    val formulario: FormCorreccion? = null,
+    /** El periodo llega hasta hoy: no hay «siguiente». */
+    val enHoy: Boolean = true,
+) {
+    val cargando: Boolean get() = datos == null && errorCarga == null
+    val rango: String get() = textoRango(desde, hasta)
+    val minutosTotales: Int get() = datos?.jornadas?.sumOf { it.resumen.minutosTrabajados } ?: 0
+    val resumenPeriodo: String?
+        get() = datos?.jornadas?.size?.let { n -> "$n ${if (n == 1) "jornada" else "jornadas"} · ${duracion(minutosTotales)} trabajadas" }
+}
+
+/**
+ * Registros: las jornadas de la persona por periodos de 14 días y sus correcciones.
+ * Si olvidó marcar o marcó mal, pide una corrección; la resuelve quien administra.
+ */
+@OptIn(ExperimentalTime::class)
+class RegistrosViewModel internal constructor(
+    private val api: JornadaApi,
+    private val sesion: SesionControl,
+    private val hoy: () -> LocalDate = { Clock.System.todayIn(TimeZone.of(ZONA_EMPRESA)) },
+) : ViewModel() {
+    private val _ui = MutableStateFlow(periodo(hoy()))
+    val ui: StateFlow<RegistrosUi> = _ui.asStateFlow()
+
+    init {
+        cargar()
+    }
+
+    fun cargar() {
+        val s = _ui.value
+        if (s.recargando) return
+        _ui.update { it.copy(recargando = true) }
+        viewModelScope.launch {
+            val registros = async { api.misRegistros(s.desde, s.hasta) }
+            val correcciones = async { api.misCorrecciones() }
+            val r = registros.await()
+            val c = correcciones.await()
+            _ui.update { u ->
+                // Si mientras tanto cambió el periodo, esta respuesta ya no aplica.
+                if (u.desde != s.desde) return@update u.copy(recargando = false)
+                var n = u.copy(recargando = false)
+                when (r) {
+                    is Resultado.Exito -> n = n.copy(datos = r.valor, errorCarga = null)
+                    is Resultado.Fallo -> if (n.datos == null) n = n.copy(errorCarga = mensajeDe(r.error))
+                }
+                if (c is Resultado.Exito) n = n.copy(correcciones = c.valor)
+                n
+            }
+            (r as? Resultado.Fallo)?.let { sesion.manejarVencida(it.error) }
+            if (_ui.value.desde != s.desde) cargar()
+        }
+    }
+
+    fun reintentar() {
+        _ui.update { it.copy(errorCarga = null) }
+        cargar()
+    }
+
+    /** Los 14 días anteriores. */
+    fun anterior() = mover(-DIAS)
+
+    fun siguiente() {
+        if (!_ui.value.enHoy) mover(DIAS)
+    }
+
+    private fun mover(dias: Int) {
+        val hasta = LocalDate.parse(_ui.value.hasta).plus(DatePeriod(days = dias))
+        val tope = hoy()
+        // Si hay una carga en curso, al terminar ve que cambió el periodo y carga el nuevo.
+        _ui.update { periodo(if (hasta > tope) tope else hasta).copy(correcciones = it.correcciones, recargando = it.recargando) }
+        cargar()
+    }
+
+    private fun periodo(hasta: LocalDate) = RegistrosUi(
+        desde = hasta.minus(DatePeriod(days = DIAS - 1)).toString(),
+        hasta = hasta.toString(),
+        enHoy = hasta >= hoy(),
+    )
+
+    // ---------- Corrección ----------
+
+    /** Abre el formulario: vacío («olvidé marcar») o con un marcaje para corregirlo. */
+    fun abrirCorreccion(marcaje: Marcaje? = null) {
+        val h = hoy()
+        _ui.update {
+            it.copy(
+                aviso = null,
+                formulario = FormCorreccion(
+                    idOriginal = marcaje?.id,
+                    tipo = marcaje?.tipo ?: TipoMarcaje.ENTRADA,
+                    fecha = marcaje?.fechaLocal ?: h.toString(),
+                    hora = marcaje?.horaLocal.orEmpty(),
+                    fechaMinima = h.minus(DatePeriod(days = 31)).toString(),
+                    fechaMaxima = h.toString(),
+                ),
+            )
+        }
+    }
+
+    fun cerrarCorreccion() = _ui.update { it.copy(formulario = null) }
+
+    fun cambiarTipo(tipo: TipoMarcaje) = editar { it.copy(tipo = tipo) }
+    fun cambiarFecha(fecha: String) = editar { it.copy(fecha = fecha) }
+    fun cambiarHora(hora: String) = editar { it.copy(hora = hora) }
+    fun cambiarMotivo(motivo: String) = editar { it.copy(motivo = motivo.take(500)) }
+
+    private fun editar(cambio: (FormCorreccion) -> FormCorreccion) =
+        _ui.update { s -> s.formulario?.let { s.copy(formulario = cambio(it).copy(error = null)) } ?: s }
+
+    fun enviarCorreccion() {
+        val f = _ui.value.formulario ?: return
+        if (f.enviando) return
+        val error = when {
+            !HORA.matches(f.hora) -> "Escribe la hora correcta."
+            f.motivo.trim().length < 5 -> "Explica en pocas palabras qué pasó."
+            f.fecha < f.fechaMinima || f.fecha > f.fechaMaxima -> "Solo se corrigen registros del último mes."
+            else -> null
+        }
+        if (error != null) {
+            _ui.update { s -> s.copy(formulario = s.formulario?.copy(error = error)) }
+            return
+        }
+        _ui.update { it.copy(formulario = f.copy(enviando = true, error = null)) }
+        viewModelScope.launch {
+            val r = api.pedirCorreccion(CuerpoCorreccion(f.tipo, f.fecha, f.hora, f.motivo.trim(), f.idOriginal))
+            when (r) {
+                is Resultado.Exito -> {
+                    _ui.update {
+                        it.copy(
+                            formulario = null,
+                            aviso = TextoConTono("Enviamos tu corrección. Tu administrador la revisa y te avisamos aquí.", Tono.OK),
+                        )
+                    }
+                    cargar()
+                }
+                is Resultado.Fallo -> {
+                    sesion.manejarVencida(r.error)
+                    _ui.update { s -> s.copy(formulario = s.formulario?.copy(enviando = false, error = mensajeDe(r.error))) }
+                }
+            }
+        }
+    }
+
+    fun descartarAviso() = _ui.update { it.copy(aviso = null) }
+
+    private companion object {
+        const val DIAS = 14
+        val HORA = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+    }
+}

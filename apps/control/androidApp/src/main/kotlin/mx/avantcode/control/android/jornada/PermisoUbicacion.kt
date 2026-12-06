@@ -1,0 +1,46 @@
+package mx.avantcode.control.android.jornada
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+
+private val PERMISOS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+fun tieneUbicacion(contexto: Context) = PERMISOS.any { contexto.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+/**
+ * Corre una acción solo con permiso de ubicación: si falta, lo pide primero y, al concederlo, la corre.
+ * «Aproximada» también vale (el servidor guarda esa ubicación como aproximada).
+ */
+class PermisoUbicacion internal constructor(private val pedir: ((() -> Unit)) -> Unit) {
+    fun conUbicacion(accion: () -> Unit) = pedir(accion)
+}
+
+@Composable
+fun rememberPermisoUbicacion(alNegar: () -> Unit): PermisoUbicacion {
+    val contexto = LocalContext.current
+    val alNegarActual by rememberUpdatedState(alNegar)
+    val pendiente = remember { arrayOfNulls<() -> Unit>(1) }
+    val lanzador = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val accion = pendiente[0]
+        pendiente[0] = null
+        if (r.values.any { it }) accion?.invoke() else alNegarActual()
+    }
+    return remember(lanzador) {
+        PermisoUbicacion { accion ->
+            if (tieneUbicacion(contexto)) {
+                accion()
+            } else {
+                pendiente[0] = accion
+                lanzador.launch(PERMISOS)
+            }
+        }
+    }
+}

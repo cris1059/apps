@@ -1,0 +1,202 @@
+# Bitácora
+
+## 2026-12-04 · SP-00 Entorno
+
+**Análisis previo**
+- Revisados `web/avantcode-academy` (README, API.md) y `web/avantcode-control` (README, rutas `auth`, `jornada`, `kiosco`, `dispositivos`, `mi`, middleware de sesión, `utils/kiosco.js`).
+- Revisado `mobile/control-academy` (Capacitor) solo para permisos, bundle IDs y endpoints. Queda archivado.
+- Hallazgos y plan → [PLAN-MAESTRO.md](PLAN-MAESTRO.md). Cambios de API → [backend-changes/](../backend-changes/).
+
+**Decisión de estructura**
+- Monorepo `mobile/avantcode-native` con las dos apps: comparten `core/` (red, sesión, almacenamiento, tokens de diseño). Control primero.
+
+**Instalado (Homebrew, sin sudo)**
+| Herramienta | Versión |
+|---|---|
+| openjdk@17 | 17.0.21 |
+| kdoctor | 1.1.0 |
+| xcodes | 2.1.0 |
+| aria2 | 1.37.0 |
+| gh | 2.103.2 |
+| android-commandlinetools (cask) | sdkmanager 1.1 |
+| android-studio (cask) | 2026.2 |
+
+**Android SDK** (`~/Library/Android/sdk`, licencias aceptadas)
+- platform-tools, emulator 37.3.10, cmdline-tools;latest, platforms;android-37.0, build-tools;37.0.0, system image android-37.0 Google Play arm64.
+- AVD `Pixel_API_37` creado.
+- Plugin Kotlin Multiplatform (`com.jetbrains.kmm`) instalado en Android Studio vía `studio installPlugins`.
+
+**Configuración**
+- `~/.zshrc`: bloque «AvantCode Native» con `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` y `PATH`. Respaldo previo: `~/.zshrc.bak-2026-12-04`.
+
+**Resultado de verificación**
+- `scripts/verificar-entorno.sh`: 16 ✅ / 4 ❌ (Xcode, xcode-select, simulador iOS, gh sin sesión).
+- `kdoctor`: ✓ SO, ✓ Java; ! Android Studio (falso positivo del plugin); ✖ Xcode; ! CocoaPods (no se usa).
+
+**Bloqueos**
+- macOS 15.5 no admite Xcode vigente → SP-00.1 (actualizar a macOS 27.2.1, requiere reinicio).
+
+## 2026-12-04 · SP-01 Esqueleto (parte Android)
+
+**Entorno**
+- macOS ya actualizado por el usuario a 27.2.1 (P1 cerrado). Xcode todavía no instalado.
+- Instalado `gradle` 9.9.3 (Homebrew), solo para generar el wrapper.
+- Instalado `platforms;android-37.2`: Compose 1.13 lo exige (AAR metadata pide compileSdk ≥ 37.1).
+
+**Versiones elegidas** (consultadas en Maven Central / Google Maven el mismo día)
+- Kotlin 2.4.21 (no 2.5.0: SKIE 0.10.16 solo llega a 2.4.21) · AGP 9.5.3 · Gradle 9.9.3
+- Ktor 3.6.2 · coroutines 1.11.0 · serialization 1.13.0 · datetime 0.8.0 · Koin 4.2.2 · Kermit 2.2.0
+- lifecycle 2.11.1 · Compose BOM 2026.12.00 · multiplatform-settings 1.3.0 · Turbine 1.2.1
+
+**Hecho**
+- Gradle: wrapper, catálogo, `build-logic` con `avantcode.kmp.library` y `avantcode.android.app`.
+- `core:common`, `core:network`, `core:auth`, `core:storage`, `core:designsystem`.
+- `apps/{control,academy}/shared` (frameworks `ControlKit`/`AcademyKit`, Koin, `HolaViewModel`) y `androidApp` (Compose).
+- CI en `.github/workflows/ci.yml`.
+- `/api/salud` verificado en producción para los dos APIs.
+
+**Verificación**
+- `./gradlew testAndroidHostTest assembleDebug`: BUILD SUCCESSFUL, **13 pruebas, 0 fallas**.
+- Emulador `Pixel_API_37`: Control y Academy (prod) muestran «Conectado» con la hora del servidor; Control (local, backend apagado) muestra «Sin conexión».
+
+**Problema encontrado: iCloud**
+- El Escritorio está sincronizado con iCloud Drive. iCloud creó 568 copias `archivo 2.ext` dentro de `build/`, el build falló (`network_security_config 2.xml`) y tardó 8 min.
+- Solución: `scripts/excluir-icloud.sh` pone `com.apple.fileprovider.ignore#P` en las carpetas generadas. Build limpio después: 16–22 s, 0 duplicados. Pendiente P8: decidir si el repo sale del Escritorio.
+
+**Sin verificar**
+- Código `iosMain` (Keychain, motor Darwin, inicio de Koin en iOS): escrito pero no compilado; necesita Xcode.
+
+## 2026-12-04 · SP-02 Control · Autenticación (compartido + Android)
+
+**Análisis:** `routes/auth.js`, `routes/cuenta.js`, `middleware/auth.js`, `utils/claves.js` y los modelos `Usuario`/`Empresa` del backend de Control.
+
+**Hecho**
+- `core:network`: los 401 conservan `codigo` y `mensaje` (`AppError.NoAutorizado(codigo, mensaje)`).
+- `apps/control/shared`: `AuthApi`, `SesionControl` (máquina de estados), `ReglasContrasena`, `mensajeDe`, 5 ViewModels. Se quitó la pantalla «hola» de Control.
+- `apps/control/androidApp`: navegación por estado, 4 pantallas de sesión, pestañas de inicio, Perfil, bloqueo biométrico (`androidx.biometric` 1.4.0), íconos `material-icons-core`.
+- `scripts/control-falso.js` (backend falso) y `scripts/backend-local.sh` (`adb reverse`).
+
+**Problemas encontrados y resueltos**
+- **API 37 bloquea `10.0.2.2`** (protección de red local; la petición sale y nunca llega, sin error claro). Se cambió el host local a `localhost` + `adb reverse`. Explica también la espera de ~20 s del SP-01.
+- Campos de texto: el patrón `value`/`onValueChange` está obsoleto en Compose 1.13 → se migró a `TextFieldState`. Al migrar aparecieron 2 errores, corregidos y verificados en el emulador:
+  - Escribiendo rápido se perdían letras («example.om»), porque el eco del ViewModel pisaba el campo.
+  - El error del código 2FA se borraba solo, porque al limpiar el campo se volvía a llamar a `cambiarCodigo("")`.
+- El diálogo biométrico no aparecía al volver de segundo plano: se pedía con la app detenida. Ahora se pide en `ON_RESUME`.
+
+**Verificación**
+- `./gradlew testAndroidHostTest assembleDebug`: BUILD SUCCESSFUL, **31 pruebas, 0 fallas**, 0 duplicados de iCloud.
+- Emulador + backend falso: login normal, 2FA (incorrecto y correcto), primer acceso con la regla de contraseña en vivo, Perfil, contraseña actual incorrecta, reabrir en frío con la sesión guardada, cerrar sesión, bloqueo con PIN del equipo al abrir y al volver.
+- Producción: una sola petición con una cuenta inexistente (`prueba.app@example.com`) → «Los datos de acceso no son correctos».
+
+## 2026-12-06 · Mudanza del repo y revisión de Xcode
+- Se movió toda la carpeta `~/Desktop/Avantcode` a `~/Projects/Avantcode` (fuera de iCloud). Cierra P8. `scripts/excluir-icloud.sh` ya no hace falta, pero no estorba.
+- Verificación desde la nueva ruta: `testAndroidHostTest` + `assembleLocalDebug` de las dos apps → **31 pruebas, 0 fallas**.
+- Xcode **no** quedó instalado: `xcode-select -p` sigue en CommandLineTools, no existe `/Applications/Xcode.app` y la descarga de App Store está detenida (`Xcode.appdownload`, 692 KB). P2 sigue abierto.
+- Nota: `./gradlew allTests` incluye pruebas iOS y falla sin Xcode (`MissingXcodeException`); sin Xcode, usar `testAndroidHostTest`.
+
+## 2026-12-06 · SP-03 Control · Hoy y marcaje (compartido + Android)
+
+**Lo que se hizo**
+- **Compartido:**
+  - `JornadaApi` y los modelos de `/jornada/hoy` y `/jornada/marcar`.
+  - `HoyViewModel`, con toda la lógica de la pantalla (botones, modo kiosco, QR, enlace, códigos de error, reloj del servidor).
+  - `ProveedorUbicacion`, con la «mejor lectura» de la web. `claveDelQR`, copia exacta de la web. `BuzonEnlaces`.
+  - `UbicacionIos` (Core Location) escrito, sin compilar todavía.
+- **Android:**
+  - GPS con `LocationManager`, sin Play Services.
+  - Permiso de ubicación al marcar.
+  - Lector de QR de Google (`play-services-code-scanner` 16.1.0).
+  - Enlace `https://control.avantcode.mx/panel/marcar?k=…` que abre la app.
+  - Pestaña Hoy completa.
+- **`scripts/control-falso.js`:**
+  - Jornada en memoria (hoy, marcar, aviso), con geocerca y QR de prueba.
+  - `POST /api/falso/config` para probar los modos.
+
+**Problemas encontrados y resueltos**
+- **`equipo: "celular"` no se enviaba.** `jsonApi` tiene `encodeDefaults = false` y omite los valores por omisión. Se marcó con `@EncodeDefault` y lo cubre una prueba. Hay que revisar cualquier cuerpo futuro con valores por omisión que el servidor necesite.
+- **Error de SP-02:** al cerrar sesión desde la pantalla de bloqueo, la biometría seguía activa. La siguiente entrada se bloqueaba, y sin huella ni PIN en el equipo la persona quedaba atorada. Corrección:
+  - `RaizViewModel` apaga la biometría con cualquier pérdida de sesión.
+  - El bloqueo solo se pide si el equipo puede autenticar.
+  - Prueba de regresión agregada.
+- **Tema:** el lima como texto (etiqueta de la pestaña activa) no se leía y la barra tenía tinte morado. Ahora `secondary` es negro, `secondaryContainer` es lima y los contenedores son blancos.
+- **Pruebas del ViewModel:** `MockEngine` respondía en otro hilo y las aserciones llegaban antes. Ahora el motor usa el despachador de la prueba (`MockEngineConfig.dispatcher = Dispatchers.Main`).
+- **Captura en blanco tras reinstalar en el emulador sin ventana:** es una superficie vieja de WindowManager, no un error de la app. Se resuelve abriendo la app en frío.
+
+**Verificación**
+- `./gradlew testAndroidHostTest assembleDebug :apps:control:androidApp:assembleProdRelease`: BUILD SUCCESSFUL, **57 pruebas, 0 fallas**.
+- **Emulador, con el servidor falso:**
+  - Aviso de ubicación, permiso negado («Abrir ajustes») y concedido.
+  - Entrada en zona, descanso fuera de zona (823 m) y fin de descanso con el enlace del kiosco.
+  - QR vencido (elige, error, descarta), lector de Google que abre y se cancela, y salida.
+  - Jornada terminada y modo «solo kiosco».
+  - El mensaje del último marcaje se borra al pasar a segundo plano.
+- **APK de release (R8, 3.3 MB, sabor local):** login, aviso y entrada correctos. La serialización sobrevive a R8.
+
+**Pendientes nuevos:** B1 (assetlinks / AASA), B2 (`metodo = 'app'`) y B3 (GPS falso), en el SP-03.
+
+## 2026-12-06 · iOS al día (SP-01 a SP-03)
+
+- Verificado: Xcode 27.2 (27B52), simulador iOS 27.2. Instalado `xcodegen` 2.49.
+- Repo movido de `~/Desktop/Avantcode` a `~/Projects/Avantcode` (fuera de iCloud).
+- `apps/control/iosApp` y `apps/academy/iosApp` con XcodeGen (`project.yml`); los `.xcodeproj` se ignoran en git.
+- Control iOS: sesión, 2FA, contraseña, perfil, Face ID, pantalla Hoy, ubicación (Core Location), lector QR (VisionKit), enlaces (`.onOpenURL`).
+- Academy iOS: pantalla «hola», conecta con producción.
+- Pruebas: 57 en simulador iOS (`iosSimulatorArm64Test`) + XCUITest del flujo de jornada en verde.
+- Errores resueltos: arquitectura x86_64 del simulador (`EXCLUDED_ARCHS`), `Tab` exige iOS 18 (se usa `.tabItem`), observador opcional sin restricción `AnyObject`.
+- CI: el job de macOS ahora genera los proyectos y compila las dos apps sin firma.
+- Falta (usuario): Team ID de Apple para Associated Domains; probar a mano 2FA, contraseña y Face ID en iOS.
+
+## 2026-12-06 · SP-04 Registros, correcciones, avisos y PIN
+
+- **Compartido:** `MisRegistros`/`Correccion`/`Aviso` + `JornadaApi` (mis-registros, correcciones) + `AvisosApi` + `AuthApi.cambiarPin`; `RegistrosViewModel`, `AvisosViewModel`, `PinViewModel`; textos (`fechaCorta`, `textoRango`, `haceCuanto`…); `destinoDe` (enlace del aviso → pestaña o panel web). 18 pruebas nuevas.
+- **Android:** pestañas Registros y Avisos (con insignia), hoja de corrección (DatePicker / TimePicker), preferencias para administradores, «PIN del kiosco» en Perfil. Componentes con tono en `jornada/Tonos.kt`.
+- **iOS:** `RegistrosView` (Form con Picker y DatePicker en la zona de la empresa), `AvisosView` (`.badge`), `PinView`, `Comun/Tonos.swift`. `InicioView` con `.id` por persona. XCUITest `FlujoRegistrosUITests` (2).
+- **Servidor falso:** cuenta `admin@demo.mx`, historial de 2 semanas (un día sin salida, uno fuera de zona), correcciones, avisos, preferencias, PIN y `POST /api/falso/resolver`.
+- **Error corregido (venía de SP-02):** el campo de texto perdía letras al escribir rápido (el eco atrasado del ViewModel pisaba lo escrito: «admin@demo.mx» → «adx»). Ahora se ignoran los ecos de cualquier texto enviado, en Android e iOS.
+- **Incidente menor:** en una prueba se abrió la app de producción en lugar de la local y se envió un intento de login con una cuenta ficticia del servidor falso a producción (falló con «datos incorrectos»). Sin efecto; para probar, abrir siempre `mx.avantcode.control.local`.
+- **Backend:** C1–C4 siguen propuestos; Avisos se consulta cada 2 min mientras no haya push.
+
+## 2026-12-06 · Prueba de seguridad en iOS
+
+- `ControlUITests/FlujoSeguridadUITests`: 2FA (código incorrecto y correcto) ✅, primer acceso con regla de contraseña y cambio desde Perfil con la actual equivocada ✅.
+- Face ID: el simulador no tomó el registro por `notifyutil` y Xcode 27.2 no incluye la app Simulator (menú Features › Face ID). La app pidió el código del equipo, que es lo correcto sin rostro registrado. Pendiente en iPhone real; la prueba se salta con explicación.
+
+## 2026-12-06 · Pruebas con el backend real y una empresa ficticia
+
+- Entorno `scripts/pruebas-locales`: MySQL 8.4 en Docker (:3307, solo localhost), backend real de Control (:5200) y panel web (:1063) con `.env` local (claves generadas, sin SMTP, sin nada de producción).
+- `sembrar-empresa.js` crea «Empresa Demo» con la API real (activación de `sistema`, sucursales con geocerca, turno, kiosco activo, 5 personas, 2FA activado por la API); solo pone contraseñas conocidas directo en la base.
+- Android: todos los flujos en verde (ver SP-04). iOS: `FlujoEmpresaDemoUITests` (2) en verde.
+- Hallazgos menores: concordancia «registrada» en mensajes del backend; botones de la hoja de corrección bajo el teclado en Android.
+
+## 2026-12-06 · Documentación, hoja de corrección y SP-05 (kiosco nativo + app-config)
+
+- **Docs:** README con la sección «Pruebas con el backend real (empresa ficticia)»; ESTADO con «Pendientes de tu lado» (P3–P10, B1–B3, C1–C4, texto «registrada»).
+- **Android, hoja de corrección:** Cancelar / Enviar quedan fijos abajo y suben con el teclado (`imePadding` fuera del scroll); el error del formulario va junto a los botones. Probado en emulador con el teclado abierto.
+- **SP-05 compartido:** `KioscoApi` con cliente propio (`Authorization: Kiosco`), `ModoKiosco` (llave en Keystore / Keychain), `KioscoViewModel`, `AppConfigApi` + `necesitaActualizar` (tolera que `/app-config` no exista). 10 pruebas nuevas (85 en total).
+- **Android:** `KioscoPantalla` (QR con ZXing `core` 3.5.3, nueva dependencia), enlace en Entrar, salida con pulsación larga + confirmación, `ActualizarPantalla`.
+- **iOS:** `KioscoView` (QR con CoreImage), `ActualizarView`, `VersionYKiosco` en la raíz; XCUITest `testModoKiosco`.
+- **Script:** `scripts/pruebas-locales/nuevo-kiosco.js` imprime un código de activación nuevo.
+- **Hallazgos corregidos:** el campo del código perdía letras (el ViewModel reescribía el texto mientras el teclado componía) el teclado numérico quedaba bajo el pliegue en teléfono vertical y, en iOS, la pulsación larga para salir no se disparaba dentro del ScrollView. `testModoKiosco` en verde.
+
+## 2026-12-06 · Reorganización de docs, configuración de Claude Code y primer commit
+
+- **Docs con una sola fuente por tema:**
+  - Nuevos: `CLAUDE.md` (raíz, iOS y Android), `docs/ARQUITECTURA.md`, `docs/DISENO.md` y `docs/subplanes/_PLANTILLA.md`.
+  - `ESTADO.md` con una sola tabla de pendientes.
+  - `PLAN-MAESTRO.md` queda como visión y roadmap.
+  - `HANDOFF.md` pasa a ser corto.
+  - B1–B3 y T1 se agregan a `backend-changes/control.md`.
+- **SP-05 recupera lo que SP-02 le había pasado:** modo oscuro, Inter y SSO. Se agrega la auditoría de diseño por pantalla.
+- **Hallazgo:** los radios de esquina de la web (12/20/24/32) no coinciden con `RadiosAC` (8/12/20) → P11.
+- **Claude Code:**
+  - Skills del proyecto: `entorno`, `cerrar-tarea`, `auditar-pantalla` y `tokens-web`.
+  - Skills externas: `swiftui-pro` y `modern-jetpack-compose` (MIT).
+  - `.mcp.json` con `xcode` y `mobile-mcp` (versión fija 1.0.21).
+  - Hook `bloquear-prod.py`, probado con 11 casos.
+  - No se instaló `extract-design-system`: lee el sitio publicado con un navegador y aquí el código fuente de la web está en local.
+- **Git:**
+  - Primer commit en la rama `nativa` de `github.com/cris1059/apps`, con historia independiente de `main` (la versión Capacitor archivada).
+  - 237 archivos.
+  - Los secretos de `scripts/pruebas-locales/` y `local.properties` quedan fuera.
+  - Cierra P3. Se abre P12 (CI en `nativa`).
+

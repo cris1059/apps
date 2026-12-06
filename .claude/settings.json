@@ -1,0 +1,16 @@
+{
+  "enabledMcpjsonServers": ["xcode", "mobile-mcp"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__mobile-mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/bloquear-prod.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

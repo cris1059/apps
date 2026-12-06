@@ -1,0 +1,18 @@
+# MySQL aislado para probar las apps contra el backend real de Control con una empresa ficticia.
+# Uso: ./scripts/pruebas-locales/entorno.sh arriba | abajo | borrar (ver README.md de esta carpeta).
+name: avantcode-pruebas
+services:
+  mysql:
+    image: mysql:8.4
+    env_file: .env
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    ports:
+      - "127.0.0.1:3307:3306"   # solo en esta Mac, puerto 3307 para no chocar con otro MySQL
+    volumes:
+      - datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 3s
+      retries: 40
+volumes:
+  datos:
