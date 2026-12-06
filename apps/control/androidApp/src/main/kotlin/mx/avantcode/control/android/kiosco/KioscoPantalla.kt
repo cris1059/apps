@@ -76,7 +76,9 @@ import mx.avantcode.control.kiosco.ModoKiosco
 import mx.avantcode.control.ui.KioscoUi
 import mx.avantcode.control.ui.KioscoViewModel
 import mx.avantcode.control.ui.PasoKiosco
+import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
+import mx.avantcode.core.designsystem.OpacidadesAC
 import mx.avantcode.core.designsystem.RadiosAC
 
 /** Modo kiosco: la activación (con código) o la pantalla de la sucursal. Igual que `control.avantcode.mx/kiosco`. */
@@ -206,7 +208,7 @@ private fun Encabezado(ui: KioscoUi, hora: String, alSalir: () -> Unit, tamanoHo
 private fun QrKiosco(ui: KioscoUi, tamano: Int) {
     val qr = ui.qr ?: return
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp)) {
-        Box(Modifier.clip(RoundedCornerShape(RadiosAC.grande.dp)).background(Color.White).padding(EspaciadoAC.l.dp)) {
+        Box(Modifier.clip(RoundedCornerShape(RadiosAC.grande.dp)).background(Color(ColoresAC.blanco)).padding(EspaciadoAC.l.dp)) {
             CodigoQR(qr, Modifier.size(tamano.dp))
         }
         Text(
@@ -250,7 +252,7 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
                         .fillMaxWidth()
                         .height(64.dp)
                         .clip(RoundedCornerShape(RadiosAC.medio.dp))
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .05f))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.superficieTenue))
                         .padding(horizontal = EspaciadoAC.l.dp)
                         .semantics {
                             contentDescription = if (ui.paso == PasoKiosco.PIN) "${ui.etiqueta}: ${ui.pin.length} dígitos" else "${ui.etiqueta}: ${ui.numero.ifEmpty { "vacío" }}"
@@ -297,13 +299,13 @@ private fun Teclado(alDigito: (Char) -> Unit, alBorrar: () -> Unit) {
                             onClick = alBorrar,
                             modifier = mod,
                             shape = RoundedCornerShape(RadiosAC.medio.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .06f), contentColor = MaterialTheme.colorScheme.onSurface),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.botonTenue), contentColor = MaterialTheme.colorScheme.onSurface),
                         ) { Icon(Icons.Outlined.Clear, contentDescription = "Borrar") }
                         else -> Button(
                             onClick = { alDigito(t[0]) },
                             modifier = mod,
                             shape = RoundedCornerShape(RadiosAC.medio.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .06f), contentColor = MaterialTheme.colorScheme.onSurface),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.botonTenue), contentColor = MaterialTheme.colorScheme.onSurface),
                         ) { Text(t, fontSize = 24.sp, fontWeight = FontWeight.SemiBold) }
                     }
                 }
@@ -321,6 +323,7 @@ private fun CodigoQR(valor: String, modifier: Modifier) {
     Canvas(modifier.aspectRatio(1f).semantics { contentDescription = "Código QR temporal para marcar desde el celular" }) {
         val celda = size.width / matriz.width
         for (y in 0 until matriz.height) for (x in 0 until matriz.width) {
+            // Negro puro a propósito: el lector de QR necesita el máximo contraste con el fondo blanco.
             if (matriz[x, y]) drawRect(Color.Black, Offset(x * celda, y * celda), Size(celda + 0.5f, celda + 0.5f))
         }
     }

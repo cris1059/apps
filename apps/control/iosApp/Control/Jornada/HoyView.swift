@@ -183,13 +183,13 @@ private struct BotonMarcar: View {
     var body: some View {
         Button(action: alPulsar) {
             HStack(spacing: Espacio.s) {
-                if cargando { ProgressView().tint(principal ? .white : Color.acTexto) }
+                if cargando { ProgressView().tint(principal ? Color.acBlanco : Color.acTexto) }
                 else if let icono { Image(systemName: icono) }
                 Text(texto).fontWeight(.semibold)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
         }
-        .foregroundStyle(principal ? Color.white : Color.acTexto)
+        .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
         .background(principal ? Color.acNegro : Color.clear, in: Capsule())
         .overlay(Capsule().stroke(principal ? Color.clear : Color.acBorde))
         .opacity(habilitado || cargando ? 1 : 0.5)

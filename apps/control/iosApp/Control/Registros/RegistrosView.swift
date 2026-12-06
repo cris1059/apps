@@ -103,7 +103,7 @@ private struct TarjetaJornada: View {
             ForEach(Array(j.marcajes.enumerated()), id: \.offset) { _, m in
                 Registro(m: m) {
                     if m.metodo != "correccion" {
-                        Button { alCorregir(m) } label: { Image(systemName: "pencil").frame(width: 36, height: 36) }
+                        Button { alCorregir(m) } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
                             .foregroundStyle(Color.acTexto3)
                             .accessibilityLabel("Corregir \(m.tipo.texto.lowercased()) de las \(m.horaLocal)")
                     }

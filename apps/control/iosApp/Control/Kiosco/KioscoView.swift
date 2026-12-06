@@ -129,7 +129,7 @@ private struct QrKiosco: View {
                 CodigoQR(valor: qr)
                     .frame(width: tamano, height: tamano)
                     .padding(Espacio.l)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: Radio.grande))
+                    .background(Color.acBlanco, in: RoundedRectangle(cornerRadius: Radio.grande))
                 Text("Desde tu celular: abre AvantCode Control › Hoy › Marcar con QR del kiosco y apunta a este código. Cambia cada 30 segundos.")
                     .font(.footnote).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
@@ -157,8 +157,8 @@ private struct Marcar: View {
                         Group { if ui.ocupado { ProgressView() } else { Text(t.accion).font(.title3.weight(.semibold)) } }
                             .frame(maxWidth: .infinity, minHeight: 64)
                     }
-                    .foregroundStyle(principal ? Color.white : Color.acTexto)
-                    .background(principal ? Color.acNegro : Color.acTexto.opacity(0.06), in: Capsule())
+                    .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
+                    .background(principal ? Color.acNegro : Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
                     .disabled(ui.ocupado)
                 }
                 BotonTexto(texto: "No soy yo", alPulsar: p.vm.reiniciar)
@@ -166,7 +166,7 @@ private struct Marcar: View {
                 if let m = ui.mensaje { AvisoTono(t: m) }
                 Button { p.vm.reiniciar() } label: { Text("Listo").frame(maxWidth: .infinity, minHeight: 56) }
                     .foregroundStyle(Color.acTexto)
-                    .background(Color.acTexto.opacity(0.06), in: Capsule())
+                    .background(Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
             default:
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ui.etiqueta).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
@@ -174,7 +174,7 @@ private struct Marcar: View {
                         .font(.system(size: 30, weight: .semibold)).kerning(6).monospacedDigit()
                         .padding(.horizontal, Espacio.l)
                         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                        .background(Color.acTexto.opacity(0.05), in: RoundedRectangle(cornerRadius: Radio.medio))
+                        .background(Color.acTexto.opacity(Opacidad.superficieTenue), in: RoundedRectangle(cornerRadius: Radio.medio))
                         .accessibilityLabel(ui.paso == .pin ? "\(ui.etiqueta): \(ui.pin.count) dígitos" : "\(ui.etiqueta): \(ui.numero.isEmpty ? "vacío" : ui.numero)")
                 }
                 if let m = ui.mensaje { AvisoTono(t: m) }
@@ -220,7 +220,7 @@ private struct Teclado: View {
                                 .frame(maxWidth: .infinity, minHeight: 60)
                             }
                             .foregroundStyle(Color.acTexto)
-                            .background(Color.acTexto.opacity(0.06), in: RoundedRectangle(cornerRadius: Radio.medio))
+                            .background(Color.acTexto.opacity(Opacidad.botonTenue), in: RoundedRectangle(cornerRadius: Radio.medio))
                             .accessibilityLabel(t == "⌫" ? "Borrar" : t)
                         }
                     }
