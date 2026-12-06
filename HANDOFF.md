@@ -14,4 +14,4 @@ Dónde se quedó la última sesión. Lo reescribe `/cerrar-tarea`. Estado y pend
 
 **Git:** primer commit en la rama `nativa` de `github.com/cris1059/apps` (`main` = Capacitor archivado, no se toca). Flujo: una rama por subplan o tarea (p. ej. `sp-05/diseno`) → pull request a `nativa`.
 
-**Pendiente del usuario:** P12 (¿CI en `nativa`?), decisiones P7 y P11.
+**Pendiente del usuario:** P13 (¿proteger `nativa`?), decisiones P7 y P11.

@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [nativa]   # main conserva la versión Capacitor archivada
   pull_request:
 
 concurrency:

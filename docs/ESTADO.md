@@ -34,7 +34,8 @@ Responsable **U** = usuario (decisión, cuenta o aprobación) · **C** = Claude.
 | # | Pendiente | Resp. | Destraba |
 |---|---|---|---|
 | ~~P3~~ | ~~`gh auth login` y repo remoto~~ ✅ 2026-12-06 | — | — |
-| P12 | Decidir si `ci.yml` se dispara también con la rama `nativa` (hoy solo con `main` y pull requests) | U | Correr el CI en cada push |
+| ~~P12~~ | ~~CI en la rama `nativa`~~ ✅ 2026-12-06 (`ci.yml` corre con push a `nativa` y con pull requests) | — | — |
+| P13 | Decidir si se protege `nativa` (PR obligatorio + CI en verde, sin aprobaciones). Lo configura el dueño del repo (`cris1059`): tu cuenta no es administradora | U | Que nada entre a `nativa` sin pasar el CI |
 | P4 | Apple Developer Program (organización, D-U-N-S) y pasar el **Team ID** | U | TestFlight (SP-06), Associated Domains (B1), push APNs, liga a la App Store |
 | P5 | Google Play Console (organización) | U | Publicación (SP-06) |
 | P6 | Decidir pagos en Academy móvil (*reader app* recomendada o compras integradas) | U | SP-08 |
@@ -53,4 +54,4 @@ Detalle de cada cambio de backend: [backend-changes/control.md](../backend-chang
 
 ## Siguiente paso
 - **Claude:** SP-05: `/tokens-web`, luego íconos y `/auditar-pantalla` en cada pantalla de Control.
-- **Usuario:** P12 (CI en `nativa`); P4/P5 (cuentas de tienda, tardan días); decidir P7 y P11; aprobar B1–B3 y C1–C4.
+- **Usuario:** P13 (protección de `nativa`); P4/P5 (cuentas de tienda, tardan días); decidir P7 y P11; aprobar B1–B3 y C1–C4.

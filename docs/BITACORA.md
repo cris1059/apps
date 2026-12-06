@@ -200,3 +200,7 @@
   - Los secretos de `scripts/pruebas-locales/` y `local.properties` quedan fuera.
   - Cierra P3. Se abre P12 (CI en `nativa`).
 
+## 2026-12-06 · CI en la rama `nativa`
+- `ci.yml`: el disparo por push pasa de `main` a `nativa` (`main` es la versión Capacitor archivada). Los pull requests ya disparaban el CI hacia cualquier rama.
+- Primer cambio con el flujo acordado: rama `ci/nativa` → pull request a `nativa`. Cierra P12. Se abre P13 (proteger `nativa`; requiere al administrador del repo).
+
