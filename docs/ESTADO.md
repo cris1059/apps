@@ -11,7 +11,7 @@
 | [SP-02](subplanes/SP-02-control-auth.md) | Control · Autenticación | ✅ Face ID solo falta en un iPhone real (P9) |
 | [SP-03](subplanes/SP-03-control-hoy.md) | Control · Hoy y marcaje (GPS / QR) | ✅ App · backend B1–B3 por aprobar |
 | [SP-04](subplanes/SP-04-control-registros-avisos.md) | Control · Registros, correcciones, avisos, perfil | ✅ App · backend C1–C4 por aprobar |
-| [SP-05](subplanes/SP-05-control-kiosco-config.md) | Control · Kiosco, app-config, offline, push, diseño y accesibilidad | 🟡 Kiosco y app-config ✅ · faltan íconos, auditoría de diseño y accesibilidad · offline y push bloqueados |
+| [SP-05](subplanes/SP-05-control-kiosco-config.md) | Control · Kiosco, app-config, offline, push, diseño y accesibilidad | 🟡 Kiosco, app-config y `/tokens-web` ✅ · faltan íconos, auditoría de diseño y accesibilidad · offline y push bloqueados |
 | SP-06 | Control · Beta y publicación | ⏳ |
 | SP-07 | Academy · Autenticación y cuenta | ⏳ |
 | SP-08 | Academy · Catálogo e inscripción | ⏳ |
@@ -23,7 +23,7 @@
 ## Indicadores
 | Área | Estado |
 |---|---|
-| Pruebas del compartido | ✅ 85 en verde (`testAndroidHostTest`) |
+| Pruebas del compartido | ✅ 85 en verde (`testAndroidHostTest` e `iosSimulatorArm64Test`) |
 | Pruebas de interfaz iOS | ✅ Jornada, Registros (2), Seguridad (2), Empresa Demo (3, con kiosco) |
 | Entorno | ✅ macOS 27.2.1 · Xcode 27.2 · simulador iOS 27.2 · Android Studio 2026.2 · SDK 37 · XcodeGen 2.49 |
 | Repo git | Rama `nativa` en [cris1059/apps](https://github.com/cris1059/apps) (público). `main` es la versión Capacitor archivada y no se toca |
@@ -42,7 +42,7 @@ Responsable **U** = usuario (decisión, cuenta o aprobación) · **C** = Claude.
 | P7 | Decidir si se aceptan marcajes sin conexión «en revisión» | U | Cola offline de SP-05 (con C2–C3) |
 | P9 | Probar en un teléfono real: Face ID / huella y escanear el QR con la cámara | U | Cierre real de SP-02 y SP-03 |
 | P10 | Cuenta de Firebase (FCM) y llave APNs | U | Push de SP-05 (con C4–C5) |
-| P11 | Decisiones de diseño: escala de radios, empaquetar Inter, modo oscuro (ver [DISENO.md](DISENO.md#brechas-conocidas-revisar-con-tokens-web)) | U | Auditoría de diseño de SP-05 |
+| P11 | Decisiones de diseño (ver [DISENO.md](DISENO.md#brechas-conocidas-revisar-con-tokens-web)): escala de radios (web 12/20/24/32; Academy `sitio.css` 12/20/28/40; app tiene `chico` 8 sin par web), empaquetar Inter y escala tipográfica/tracking, modo oscuro. Nuevas de `/tokens-web` 2026-12-06: colores de estado (la web los tiene en `control.css`: #b42318 / #0b655d / #8a5a00 con fondos claros; la app usa otros), acentos `teal`/`violeta`, altura estándar de botón (hoy 48–64), espacio `xxs` = 2 | U | Auditoría de diseño de SP-05 |
 | B1–B3 | Aprobar cambios de backend del SP-03: enlaces de la app (AASA / assetlinks), `metodo = 'app'`, GPS falso | U | Abrir el QR en la app; reportes por método |
 | C1–C4 | Aprobar cambios de backend del SP-04: renovar sesión, `id_cliente`, marcaje sin conexión, registro de push | U | Sesión larga, offline y push de SP-05 |
 | C5–C6 | Envío de push y `GET /app-config` real | U (backend) | Push y versión mínima reales |
@@ -53,5 +53,5 @@ Responsable **U** = usuario (decisión, cuenta o aprobación) · **C** = Claude.
 Detalle de cada cambio de backend: [backend-changes/control.md](../backend-changes/control.md) y [academy.md](../backend-changes/academy.md).
 
 ## Siguiente paso
-- **Claude:** SP-05: `/tokens-web`, luego íconos y `/auditar-pantalla` en cada pantalla de Control.
-- **Usuario:** P13 (protección de `nativa`); P4/P5 (cuentas de tienda, tardan días); decidir P7 y P11; aprobar B1–B3 y C1–C4.
+- **Claude:** SP-05: `/auditar-pantalla Entrar` (y las demás pantallas de Control en orden), luego íconos.
+- **Usuario:** P13 (protección de `nativa`); P4/P5 (cuentas de tienda, tardan días); decidir P7 y P11 (ahora incluye colores de estado y altura de botón); aprobar B1–B3 y C1–C4. Para subir los cambios: `/subir-cambios`.

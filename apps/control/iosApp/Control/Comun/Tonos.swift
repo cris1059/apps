@@ -5,9 +5,9 @@ import ControlKit
 
 func colores(_ tono: Tono) -> (fondo: Color, texto: Color) {
     switch tono {
-    case .ok: (Color.acExito.opacity(0.12), Color(red: 0.08, green: 0.40, blue: 0.23))
-    case .aviso: (Color.acAviso.opacity(0.18), Color(red: 0.42, green: 0.29, blue: 0.0))
-    case .error: (Color.acError.opacity(0.10), Color(red: 0.61, green: 0.11, blue: 0.07))
+    case .ok: (Color.acExito.opacity(Opacidad.fondoExito), Color.acExitoTexto)
+    case .aviso: (Color.acAviso.opacity(Opacidad.fondoAviso), Color.acAvisoTexto)
+    case .error: (Color.acError.opacity(Opacidad.fondoError), Color.acErrorTexto)
     default: (Color(argb: ColoresAC.shared.gris150), Color(argb: ColoresAC.shared.texto2))
     }
 }
@@ -17,7 +17,7 @@ struct Etiqueta: View {
     var body: some View {
         let c = colores(t.tono)
         Text(t.texto).font(.callout).multilineTextAlignment(.center).foregroundStyle(c.texto)
-            .padding(.horizontal, Espacio.m).padding(.vertical, 4)
+            .padding(.horizontal, Espacio.m).padding(.vertical, Espacio.xs)
             .background(c.fondo, in: Capsule())
     }
 }

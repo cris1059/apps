@@ -7,11 +7,11 @@ La web es la referencia de **negocio e identidad visual**, no de layout. No se c
 ```
 web: --ac-* en sistema.css  ──(a mano, con /tokens-web)──►  core:designsystem/Tokens.kt
                                                               ├─► Android: apps/*/androidApp/.../tema/TemaAC.kt (MaterialTheme)
-                                                              └─► iOS:     apps/*/iosApp/.../Comun/Tema.swift (Color.ac*, Espacio, Radio)
+                                                              └─► iOS:     apps/*/iosApp/.../Comun/Tema.swift (Color.ac*, Opacidad, Espacio, Radio)
 ```
-- **`Tokens.kt` es la única fuente** en las apps (`ColoresAC`, `EspaciadoAC`, `RadiosAC`, `TipografiaAC`). No se crea un `tokens.json` ni otro archivo paralelo: duplicaría la fuente.
+- **`Tokens.kt` es la única fuente** en las apps (`ColoresAC`, `OpacidadesAC`, `EspaciadoAC`, `RadiosAC`, `TipografiaAC`). No se crea un `tokens.json` ni otro archivo paralelo: duplicaría la fuente.
 - Las pantallas no llevan colores, espacios ni radios sueltos: siempre desde el tema.
-- Los colores de estado (`exito`, `error`, `aviso`) no existen en la web; se definieron para las apps.
+- Los colores de estado (`exito`, `error`, `aviso`) se definieron para las apps, pero la web sí tiene estados en `control.css` (error #b42318, ok #0b655d, aviso #8a5a00, con fondos claros). Cuál manda: P11.
 
 **Estilos de la web (referencia):**
 | App | Archivos |
@@ -22,9 +22,12 @@ web: --ac-* en sistema.css  ──(a mano, con /tokens-web)──►  core:desig
 ## Brechas conocidas (revisar con `/tokens-web`)
 | Tema | Web | Apps | Qué hacer |
 |---|---|---|---|
-| Radios | `--ac-radio-sm` 12 · `--ac-radio` 20 · `--ac-radio-lg` 24 · `--ac-radio-xl` 32 | `chico` 8 · `medio` 12 · `grande` 20 | **No coinciden.** Decidir si las apps siguen la escala de la web |
-| Tipografía | Inter (texto) / Inter Tight (títulos) + `--ac-track-*` (espaciado de letras) | Fuente del sistema; sin escala tipográfica ni tracking | Decidir si se empaqueta Inter (pendiente desde SP-02) |
-| Movimiento | `--ac-ease` | Sin token | Solo si se agregan animaciones propias |
+| Radios | `--ac-radio-sm` 12 · `--ac-radio` 20 · `--ac-radio-lg` 24 · `--ac-radio-xl` 32 (Academy `sitio.css`: 28 y 40) | `chico` 8 · `medio` 12 · `grande` 20 | **No coinciden.** Decidir si las apps siguen la escala de la web |
+| Tipografía | Inter (texto) / Inter Tight (títulos) + `--ac-track-*` (solo en `estilos/demo/panel.css`; el resto son `em` sueltos) | Fuente del sistema; sin escala tipográfica ni tracking | Decidir si se empaqueta Inter (pendiente desde SP-02) |
+| Movimiento | `--ac-ease` y duraciones de .2s / .3s | Sin token | Solo si se agregan animaciones propias |
+| Colores de estado | `control.css`: #b42318 / #0b655d / #8a5a00 sobre fondos claros | `exito` / `error` / `aviso` (+ `*Texto` y `OpacidadesAC.fondo*`) | Decidir cuál manda (P11) |
+| Acentos | tailwind `teal` (50/500/700) y `violeta` | Sin token | Decidir si entran (P11) |
+| Altura de botón | — | 48, 52, 56, 60 y 64 sueltos (Android: 52 y 56 según pantalla) | Decidir si se tokeniza (P11) |
 | Modo oscuro | La web no tiene | Solo claro | Decisión de producto antes de la beta (no inventar paleta oscura) |
 
 ## Mínimos de UI nativa (cada pantalla)

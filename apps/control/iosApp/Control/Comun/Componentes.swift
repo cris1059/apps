@@ -93,11 +93,11 @@ struct BotonPrincipal: View {
     var body: some View {
         Button(action: alPulsar) {
             HStack {
-                if cargando { ProgressView().tint(.white) } else { Text(texto).fontWeight(.semibold) }
+                if cargando { ProgressView().tint(Color.acBlanco) } else { Text(texto).fontWeight(.semibold) }
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.acBlanco)
         .background(Color.acNegro.opacity(habilitado && !cargando ? 1 : 0.4), in: Capsule())
         .disabled(!habilitado || cargando)
     }
@@ -118,10 +118,10 @@ struct MensajeError: View {
         if let texto {
             Text(texto)
                 .font(.callout)
-                .foregroundStyle(Color(red: 0.61, green: 0.11, blue: 0.07))
+                .foregroundStyle(Color.acErrorTexto)
                 .padding(Espacio.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.acError.opacity(0.10), in: RoundedRectangle(cornerRadius: Radio.medio))
+                .background(Color.acError.opacity(Opacidad.fondoError), in: RoundedRectangle(cornerRadius: Radio.medio))
                 .onAppear { UIAccessibility.post(notification: .announcement, argument: texto) }
         }
     }

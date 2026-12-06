@@ -40,4 +40,4 @@ Si algo falla, **detente**: informa la salida y no actualices los docs como si e
 5. **`HANDOFF.md`:** reescríbelo completo con la misma estructura (unas 15 líneas): fecha, subplan activo, qué se hizo en la sesión, siguiente acción concreta y qué espera del usuario. Nada que ya esté en ESTADO o ARQUITECTURA.
 
 ## 4. Informe al usuario
-Entre 3 y 5 líneas: qué quedó, resultado de las pruebas y siguiente paso. **No hagas commit** salvo que el usuario lo pida.
+Entre 3 y 5 líneas: qué quedó, resultado de las pruebas y siguiente paso. **No hagas commit** salvo que el usuario lo pida. Para subir, el usuario usa `/subir-cambios`.

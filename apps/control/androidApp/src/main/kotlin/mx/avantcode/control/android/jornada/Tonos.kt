@@ -18,14 +18,15 @@ import mx.avantcode.control.jornada.TextoConTono
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
+import mx.avantcode.core.designsystem.OpacidadesAC
 import mx.avantcode.core.designsystem.RadiosAC
 
 /* Etiquetas y mensajes con tono (éxito, aviso, error, información): Hoy, Registros y Avisos. */
 
 internal fun colores(tono: Tono): Pair<Color, Color> = when (tono) {
-    Tono.OK -> Color(ColoresAC.exito).copy(alpha = 0.12f) to Color(0xFF14663A)
-    Tono.AVISO -> Color(ColoresAC.aviso).copy(alpha = 0.18f) to Color(0xFF6B4A00)
-    Tono.ERROR -> Color(ColoresAC.error).copy(alpha = 0.10f) to Color(0xFF9C1C13)
+    Tono.OK -> Color(ColoresAC.exito).copy(alpha = OpacidadesAC.fondoExito) to Color(ColoresAC.exitoTexto)
+    Tono.AVISO -> Color(ColoresAC.aviso).copy(alpha = OpacidadesAC.fondoAviso) to Color(ColoresAC.avisoTexto)
+    Tono.ERROR -> Color(ColoresAC.error).copy(alpha = OpacidadesAC.fondoError) to Color(ColoresAC.errorTexto)
     Tono.INFO -> Color(ColoresAC.gris150) to Color(ColoresAC.texto2)
 }
 

@@ -21,32 +21,32 @@ struct HolaView: View {
     @StateObject private var p = Estado(AcademyViewModels.shared.hola())
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Espacio.l) {
             Text("AvantCode Academy").font(.title.bold())
             Text("Ambiente: \(p.estado.ambiente)").foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Espacio.s) {
                 switch onEnum(of: p.estado) {
                 case .cargando:
-                    HStack(spacing: 12) { ProgressView(); Text("Conectando con el servidor…") }
+                    HStack(spacing: Espacio.m) { ProgressView(); Text("Conectando con el servidor…") }
                 case .conectado(let e):
-                    Indicador(color: Color(argb: ColoresAC.shared.exito), texto: "Conectado")
+                    Indicador(color: Color.acExito, texto: "Conectado")
                     Text(e.servicio).font(.headline)
                     Text("Hora del servidor: \(e.fechaServidor)").font(.footnote).foregroundStyle(.secondary)
                 case .error(let e):
-                    Indicador(color: Color(argb: ColoresAC.shared.error), texto: "Sin conexión")
+                    Indicador(color: Color.acError, texto: "Sin conexión")
                     Text(e.mensaje)
                 }
             }
-            .padding(24)
+            .padding(Espacio.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.grande))
             if !(p.estado is HolaUiStateCargando) {
-                Button("Volver a probar", action: p.vm.consultar).buttonStyle(.borderedProminent).tint(Color(argb: ColoresAC.shared.negro))
+                Button("Volver a probar", action: p.vm.consultar).buttonStyle(.borderedProminent).tint(Color.acNegro)
             }
         }
-        .padding(24)
+        .padding(Espacio.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(argb: ColoresAC.shared.gris100).ignoresSafeArea())
+        .background(Color.acFondo.ignoresSafeArea())
     }
 }
 
@@ -54,7 +54,7 @@ private struct Indicador: View {
     let color: Color
     let texto: String
     var body: some View {
-        HStack(spacing: 8) { Circle().fill(color).frame(width: 10, height: 10); Text(texto).fontWeight(.semibold) }
+        HStack(spacing: Espacio.s) { Circle().fill(color).frame(width: 10, height: 10); Text(texto).fontWeight(.semibold) }
     }
 }
 
@@ -71,12 +71,4 @@ final class Estado: ObservableObject {
     }
 
     deinit { tarea?.cancel() }
-}
-
-extension Color {
-    init(argb: Int64) {
-        let v = UInt32(truncatingIfNeeded: argb)
-        self.init(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255,
-                  blue: Double(v & 0xFF) / 255, opacity: Double((v >> 24) & 0xFF) / 255)
-    }
 }

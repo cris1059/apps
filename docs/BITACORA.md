@@ -204,3 +204,30 @@
 - `ci.yml`: el disparo por push pasa de `main` a `nativa` (`main` es la versión Capacitor archivada). Los pull requests ya disparaban el CI hacia cualquier rama.
 - Primer cambio con el flujo acordado: rama `ci/nativa` → pull request a `nativa`. Cierra P12. Se abre P13 (proteger `nativa`; requiere al administrador del repo).
 
+
+## 2026-12-06 · SP-05 Tokens de la web (`/tokens-web`) y flujo de git
+**Hecho**
+- `/tokens-web`: un subagente con Sonnet comparó `sistema.css`, `control.css`, `tailwind.config.js` y los estilos de Academy contra `Tokens.kt`, los temas y las pantallas.
+  - Los 13 colores `--ac-*` coinciden.
+  - Las brechas quedan en `DISENO.md` y las decisiones en P11: colores de estado, radios, acentos, altura de botón, Inter y modo oscuro.
+- `Tokens.kt`:
+  - Nuevos `ColoresAC.exitoTexto`, `avisoTexto` y `errorTexto`.
+  - Objeto nuevo `OpacidadesAC`: fondos de estado, superficie tenue y botón tenue.
+- Pantallas sin colores ni opacidades sueltos:
+  - Control Android: `Tonos.kt` y `KioscoPantalla.kt`.
+  - Control iOS: `Tonos.swift`, `Componentes.swift`, `KioscoView.swift` y `HoyView.swift`, con `Color.acBlanco` y `Opacidad` en `Tema.swift`.
+- Academy iOS: nuevo `Academy/Comun/Tema.swift`; `AcademyApp.swift` usa `Espacio`, `Radio` y `Color.ac*`.
+- Accesibilidad: el botón «Corregir» de `RegistrosView.swift` pasa de 36×36 a 44×44.
+- Nueva skill `/subir-cambios`: rama → commit → push → pull request a `nativa`, solo cuando la invoca el usuario (`disable-model-invocation`). `HANDOFF.md` ya no propone el flujo.
+
+**Problemas y solución**
+- El subagente reportó que `--ac-track-*` no existe en la web. Sí existe, en `estilos/demo/panel.css`. Se verificó a mano antes de corregir los docs: los reportes de subagentes se revisan.
+- `DISENO.md` decía que la web no tiene colores de estado: sí los tiene en `control.css`. Se corrigió.
+
+**Verificación**
+- `./gradlew testAndroidHostTest` → 85 pruebas, 0 fallas.
+- `./gradlew iosSimulatorArm64Test` → 85 pruebas, 0 fallas.
+- `./gradlew :apps:control:androidApp:assembleLocalDebug` → BUILD SUCCESSFUL.
+- `BuildProject` (MCP de xcode), «Control Local» y «Academy Local» → sin errores ni advertencias.
+- `xcodegen` en Academy.
+- `FlujoEmpresaDemoUITests` contra el backend real → 3/3, incluido `testModoKiosco`.

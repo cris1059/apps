@@ -63,6 +63,7 @@ No dupliques estado ni pendientes fuera de `ESTADO.md`. Un subplan cerrado (✅)
 |---|---|
 | `/entorno` | Levantar el backend real de pruebas (Docker + :5200) y conectar el emulador |
 | `/cerrar-tarea` | Al terminar una tarea: pruebas, subplan, ESTADO, BITACORA y HANDOFF |
+| `/subir-cambios` | **Solo si el usuario lo escribe:** rama, commit, push y pull request a `nativa` |
 | `/auditar-pantalla <pantalla>` | Revisar una pantalla contra la web, los tokens y la accesibilidad en las dos plataformas |
 | `/tokens-web` | Comparar los tokens de la web con `Tokens.kt` (al iniciar el diseño o si cambian los estilos de la web) |
 | `swiftui-pro` | Revisión de código SwiftUI (externa, Paul Hudson) |

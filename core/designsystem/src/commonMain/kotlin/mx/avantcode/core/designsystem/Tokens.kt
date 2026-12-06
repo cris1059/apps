@@ -20,10 +20,23 @@ object ColoresAC {
     const val gris200: Long = 0xFFE3E3E3
     const val gris300: Long = 0xFFD2D2D2
 
-    // Estados (no existen en la web; se definen aquí para las apps)
+    // Estados de las apps (la web tiene otros en control.css; cuál manda está en P11 de ESTADO.md)
     const val exito: Long = 0xFF1F9D55
     const val error: Long = 0xFFD93025
     const val aviso: Long = 0xFFE8A317
+    // Texto sobre el fondo tenue de cada estado (contraste AA)
+    const val exitoTexto: Long = 0xFF14663A
+    const val avisoTexto: Long = 0xFF6B4A00
+    const val errorTexto: Long = 0xFF9C1C13
+}
+
+/** Opacidades (0–1) que se aplican sobre un color de `ColoresAC`. */
+object OpacidadesAC {
+    const val fondoExito = 0.12f     // sobre `exito`
+    const val fondoAviso = 0.18f     // sobre `aviso`
+    const val fondoError = 0.10f     // sobre `error`
+    const val superficieTenue = 0.05f // sobre `texto`: campo o tarjeta tenue (kiosco)
+    const val botonTenue = 0.06f      // sobre `texto`: botón secundario tenue (kiosco)
 }
 
 /** Espaciado en dp / pt (escala de 4). */
