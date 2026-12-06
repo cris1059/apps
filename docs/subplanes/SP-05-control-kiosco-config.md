@@ -58,7 +58,8 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
 - [x] XCUITest `FlujoEmpresaDemoUITests.testModoKiosco` contra el backend real.
 
 ### Pendiente en este bloque
-- [ ] `/tokens-web`: comparar los tokens de la web con `Tokens.kt` (ya se sabe que los radios no coinciden, ver `docs/DISENO.md`).
+- [x] `/tokens-web`: comparar los tokens de la web con `Tokens.kt`. Brechas en `docs/DISENO.md`; decisiones en P11.
+- [x] Quitar los valores sueltos que no requieren decisión: textos y opacidades de estado, blanco, superficie tenue y tema de Academy iOS.
 - [ ] Íconos de la app (Control y Academy) con la marca: adaptive icon en Android y AppIcon en iOS.
 - [ ] `/auditar-pantalla` en cada pantalla de Control (diseño nativo, tokens y accesibilidad: TalkBack / VoiceOver, letra grande, contraste, áreas táctiles), en este orden:
   - [ ] Entrar · Dos pasos · Contraseña
@@ -95,6 +96,12 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
 - **Campo del código:** perdía letras porque el ViewModel reescribía el texto (mayúsculas y guion) mientras el teclado componía. Ahora el campo conserva lo escrito y solo se normaliza para validar y enviar.
 - **iOS, salir del kiosco:** dentro del `ScrollView` el `onLongPressGesture` no se disparaba; se usa `simultaneousGesture(LongPressGesture)`. Lo detectó la prueba de interfaz.
 - **Teléfono vertical:** el teclado numérico quedaba bajo el pliegue detrás del QR. En pantallas angostas va primero el teclado y al final el QR.
+- **`/tokens-web`:**
+  - Los 13 colores `--ac-*` coinciden con `Tokens.kt`.
+  - La web sí tiene colores de estado, en `control.css`, distintos a los de la app (P11).
+  - Academy `sitio.css` usa radios `lg`/`xl` de 28/40 en vez de 24/32.
+  - Las alturas de botón van de 48 a 64 sin token (P11).
+  - El botón «Corregir» de Registros en iOS medía 36×36 (menos del mínimo de 44): se corrigió.
 
 ## Registro
 - 2026-12-06 · Se crea el subplan. Se empieza por el kiosco y app-config, que no dependen de nadie.

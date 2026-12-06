@@ -4,14 +4,20 @@ Dónde se quedó la última sesión. Lo reescribe `/cerrar-tarea`. Estado y pend
 
 **Subplan activo:** SP-05 (Control · kiosco, app-config, offline, push, diseño y accesibilidad).
 
-**Última sesión:** reorganización de la documentación y de la configuración de Claude Code. No se tocó código.
-- Nuevos: `CLAUDE.md` (raíz, `apps/control/iosApp/` y `apps/control/androidApp/`), `docs/ARQUITECTURA.md`, `docs/DISENO.md` y `docs/subplanes/_PLANTILLA.md`.
-- `.claude/skills/`: `entorno`, `cerrar-tarea`, `auditar-pantalla` y `tokens-web` (del proyecto), más `swiftui-pro` y `modern-jetpack-compose` (externas).
-- `.mcp.json` con `xcode` y `mobile-mcp`; hook que bloquea lanzar la app de prod.
-- Las decisiones y trampas que vivían en este archivo se movieron a `ARQUITECTURA.md` y a los `CLAUDE.md`.
+**Última sesión:** `/tokens-web` y limpieza de valores sueltos.
+- **Tokens nuevos en `Tokens.kt`:** `ColoresAC.*Texto` y `OpacidadesAC`.
+- **Pantallas:** las de Control (Android e iOS) y Academy iOS ya no tienen colores ni opacidades sueltos. Academy iOS tiene su propio `Comun/Tema.swift`.
+- **Accesibilidad:** el botón «Corregir» de Registros en iOS pasa de 36×36 a 44×44.
+- **Nueva skill `/subir-cambios`:** rama, commit, push y pull request a `nativa`. Solo la lanza el usuario.
+- **Pruebas:** 85 en Android y 85 en iOS, en verde. Las 3 de interfaz de Empresa Demo pasan contra el backend real. Las dos apps iOS compilan sin advertencias.
 
-**Siguiente acción:** `/entorno`, luego `/tokens-web` y después `/auditar-pantalla Entrar` (primera de la lista del SP-05).
+**Sin commit:** todo lo anterior está en el árbol de trabajo de `nativa`. Se sube cuando el usuario escriba `/subir-cambios`.
 
-**Git:** primer commit en la rama `nativa` de `github.com/cris1059/apps` (`main` = Capacitor archivado, no se toca). Flujo: una rama por subplan o tarea (p. ej. `sp-05/diseno`) → pull request a `nativa`.
+**Siguiente acción:** `/auditar-pantalla Entrar`. El entorno sigue arriba: backend :5200 y emulador con `adb reverse`.
 
-**Pendiente del usuario:** P13 (¿proteger `nativa`?), decisiones P7 y P11.
+**Git:** repo `github.com/cris1059/apps`, rama base `nativa` (`main` = Capacitor archivado, no se toca). Los cambios se suben **solo cuando el usuario lo pide**, con `/subir-cambios`.
+
+**Pendiente del usuario:**
+- P11, que ahora también incluye colores de estado, altura de botón y acentos.
+- P13 y P7.
+- Aprobar B1–B3 y C1–C4.

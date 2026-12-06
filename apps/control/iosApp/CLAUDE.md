@@ -4,7 +4,7 @@
 - El `.xcodeproj` se genera con XcodeGen y no se versiona. Si cambias `project.yml`, corre `xcodegen`.
 - El framework `ControlKit` (KMP) se integra con la fase `embedAndSignAppleFrameworkForXcode`. Sin CocoaPods ni SPM.
 - Esquemas: «Control» (prod) y «Control Local» (:5200). **Para probar, siempre «Control Local».**
-- Tokens: `Comun/Tema.swift` (`Color.ac*`, `Espacio`, `Radio`), que lee `ColoresAC` / `EspaciadoAC` / `RadiosAC` de `core:designsystem`.
+- Tokens: `Comun/Tema.swift` (`Color.ac*`, `Opacidad`, `Espacio`, `Radio`), que lee `ColoresAC` / `OpacidadesAC` / `EspaciadoAC` / `RadiosAC` de `core:designsystem`. Academy iOS tiene su propio `Academy/Comun/Tema.swift` con el mismo patrón. Si falta un token en `Tema.swift`, agrégalo ahí; no uses `.white`, `Color(red:…)` ni `opacity(0.x)` en las vistas.
 
 ## Patrones
 - Los ViewModels son los compartidos de Kotlin y se exponen con SKIE. Se obtienen de `ControlViewModels.shared`.
