@@ -46,15 +46,17 @@ Solo corre cuando el usuario la invoca. Nunca hagas commit, push ni pull request
      - **Verificación:** comandos y resultados reales.
      - **Pendientes:** con su número P# o B#.
      - Al final, la línea de atribución de PR que indique la sesión.
-3. Revisa el CI con `gh pr checks <número>`:
-   - Si falla, informa la salida.
-   - Corrige solo si el usuario lo pide.
+3. **Revisa el CI sin bloquear al agente principal.** Lanza un subagente en segundo plano con **Haiku** (`model: haiku`, `run_in_background: true`) que:
+   - Solo lea: `gh pr checks <número>` cada ~60 s, con un límite de 40 min.
+   - Si un check falla, saque el extracto del error con `gh run view <run> --log-failed`.
+   - No haga cambios ni re-runs.
+   Mientras tanto, el agente principal sigue con lo siguiente. Cuando el subagente avise, informa el resultado. Si el CI falla, corrige solo si el usuario lo pide.
 4. **Nunca hagas merge.** El merge a `nativa` lo hace el usuario.
 
 ## 5. Informe al usuario
 En 3 líneas:
 - Rama y commits.
 - Liga del pull request.
-- Estado del CI.
+- Estado del CI: «en revisión por el subagente» si todavía no termina.
 
 Si el pull request queda abierto, anótalo en `HANDOFF.md` en la línea **Git:** sin reescribir el resto.

@@ -4,20 +4,16 @@ Dónde se quedó la última sesión. Lo reescribe `/cerrar-tarea`. Estado y pend
 
 **Subplan activo:** SP-05 (Control · kiosco, app-config, offline, push, diseño y accesibilidad).
 
-**Última sesión:** `/tokens-web` y limpieza de valores sueltos.
-- **Tokens nuevos en `Tokens.kt`:** `ColoresAC.*Texto` y `OpacidadesAC`.
-- **Pantallas:** las de Control (Android e iOS) y Academy iOS ya no tienen colores ni opacidades sueltos. Academy iOS tiene su propio `Comun/Tema.swift`.
-- **Accesibilidad:** el botón «Corregir» de Registros en iOS pasa de 36×36 a 44×44.
-- **Nueva skill `/subir-cambios`:** rama, commit, push y pull request a `nativa`. Solo la lanza el usuario.
-- **Pruebas:** 85 en Android y 85 en iOS, en verde. Las 3 de interfaz de Empresa Demo pasan contra el backend real. Las dos apps iOS compilan sin advertencias.
+**Última sesión:** `/auditar-pantalla` en todas las pantallas de Control (SP-01 a SP-05), en Android e iOS.
+- **Pantallas:** Entrar · Dos pasos · Contraseña, Hoy, Registros, Avisos e Inicio, Perfil · PIN · Bloqueo y Kiosco · Actualizar quedaron niveladas en accesibilidad, tokens y textos compartidos. Las 17 decisiones se aplicaron con la recomendación.
+- **Forma de trabajo:** 5 subagentes Sonnet editaron en paralelo sin compilar y luego hubo **una sola** ronda de compilación y pruebas. Quedó en la memoria y en `/auditar-pantalla`.
+- **Pruebas:** 107 compartidas en verde; Android y las dos apps iOS compilan; mobile-mcp en el emulador; `FlujoEmpresaDemoUITests` 3/3 contra el backend real.
 
-**Sin commit:** todo lo anterior está en el árbol de trabajo de `nativa`. Se sube cuando el usuario escriba `/subir-cambios`.
+**Siguiente acción:** íconos de Control y Academy (adaptive icon en Android, AppIcon en iOS). Después, el aviso de «contraseña cambiada» en Perfil y alinear el subtítulo de Cambiar contraseña con la web.
 
-**Siguiente acción:** `/auditar-pantalla Entrar`. El entorno sigue arriba: backend :5200 y emulador con `adb reverse`.
-
-**Git:** repo `github.com/cris1059/apps`, rama base `nativa` (`main` = Capacitor archivado, no se toca). Los cambios se suben **solo cuando el usuario lo pide**, con `/subir-cambios`.
+**Git:** repo `github.com/cris1059/apps`, rama base `nativa` (`main` = Capacitor archivado, no se toca). Los cambios se suben **solo cuando el usuario lo pide**, con `/subir-cambios`. PR #2 (`sp-05/tokens`) ya fusionado. Esta sesión va en la rama `sp-05/auditoria`.
 
 **Pendiente del usuario:**
-- P11, que ahora también incluye colores de estado, altura de botón y acentos.
-- P13 y P7.
+- P11 (radios, Inter, modo oscuro, colores de estado, altura de botón), P13 y P7.
+- P9 y P14: probar en un iPhone real Face ID y la cámara negada del lector QR.
 - Aprobar B1–B3 y C1–C4.

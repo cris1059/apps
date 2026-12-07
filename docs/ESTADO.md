@@ -11,7 +11,7 @@
 | [SP-02](subplanes/SP-02-control-auth.md) | Control · Autenticación | ✅ Face ID solo falta en un iPhone real (P9) |
 | [SP-03](subplanes/SP-03-control-hoy.md) | Control · Hoy y marcaje (GPS / QR) | ✅ App · backend B1–B3 por aprobar |
 | [SP-04](subplanes/SP-04-control-registros-avisos.md) | Control · Registros, correcciones, avisos, perfil | ✅ App · backend C1–C4 por aprobar |
-| [SP-05](subplanes/SP-05-control-kiosco-config.md) | Control · Kiosco, app-config, offline, push, diseño y accesibilidad | 🟡 Kiosco, app-config y `/tokens-web` ✅ · faltan íconos, auditoría de diseño y accesibilidad · offline y push bloqueados |
+| [SP-05](subplanes/SP-05-control-kiosco-config.md) | Control · Kiosco, app-config, offline, push, diseño y accesibilidad | 🟡 Kiosco, app-config, `/tokens-web` y auditoría de todas las pantallas ✅ · faltan íconos · offline y push bloqueados |
 | SP-06 | Control · Beta y publicación | ⏳ |
 | SP-07 | Academy · Autenticación y cuenta | ⏳ |
 | SP-08 | Academy · Catálogo e inscripción | ⏳ |
@@ -23,7 +23,7 @@
 ## Indicadores
 | Área | Estado |
 |---|---|
-| Pruebas del compartido | ✅ 85 en verde (`testAndroidHostTest` e `iosSimulatorArm64Test`) |
+| Pruebas del compartido | ✅ 107 en verde (`testAndroidHostTest` e `iosSimulatorArm64Test`) |
 | Pruebas de interfaz iOS | ✅ Jornada, Registros (2), Seguridad (2), Empresa Demo (3, con kiosco) |
 | Entorno | ✅ macOS 27.2.1 · Xcode 27.2 · simulador iOS 27.2 · Android Studio 2026.2 · SDK 37 · XcodeGen 2.49 |
 | Repo git | Rama `nativa` en [cris1059/apps](https://github.com/cris1059/apps) (público). `main` es la versión Capacitor archivada y no se toca |
@@ -48,10 +48,12 @@ Responsable **U** = usuario (decisión, cuenta o aprobación) · **C** = Claude.
 | C5–C6 | Envío de push y `GET /app-config` real | U (backend) | Push y versión mínima reales |
 | T1 | Corregir en el backend «Inicio de descanso registrada» → «registrado» | U (repo web) | Mensaje correcto en web y apps |
 | — | SP-05: íconos de Control y Academy | C | Cierre de SP-05 |
-| — | SP-05: auditoría de diseño y accesibilidad por pantalla (`/auditar-pantalla`) | C | Cierre de SP-05 |
+| P14 | Probar en un iPhone real el lector QR con la cámara negada (mensaje + «Abrir ajustes»); el simulador no tiene cámara. Se suma a P9 | U | Cierre del punto i10 de la auditoría |
+| — | Mostrar en Perfil el aviso de «contraseña cambiada/creada» (`TEXTO_CONTRASENA_CAMBIADA`/`CREADA` ya en `TextosPerfil.kt`) y alinear `subtituloContrasena(false)` con `MiCuenta.jsx` | C | Mensajes iguales a la web |
+| — | `con_contrasena` solo llega con `/auth/yo`: tras un login normal la app no sabe si la persona tiene contraseña (igual que la web). Valorar pedirlo al backend en el login | U (backend) | «Primero crea una contraseña» siempre fiable |
 
 Detalle de cada cambio de backend: [backend-changes/control.md](../backend-changes/control.md) y [academy.md](../backend-changes/academy.md).
 
 ## Siguiente paso
-- **Claude:** SP-05: `/auditar-pantalla Entrar` (y las demás pantallas de Control en orden), luego íconos.
+- **Claude:** SP-05: íconos de Control y Academy (adaptive icon y AppIcon); después, el aviso de contraseña cambiada en Perfil.
 - **Usuario:** P13 (protección de `nativa`); P4/P5 (cuentas de tienda, tardan días); decidir P7 y P11 (ahora incluye colores de estado y altura de botón); aprobar B1–B3 y C1–C4. Para subir los cambios: `/subir-cambios`.
