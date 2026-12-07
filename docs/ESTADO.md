@@ -23,7 +23,7 @@
 ## Indicadores
 | Área | Estado |
 |---|---|
-| Pruebas del compartido | ✅ 107 en verde (`testAndroidHostTest` e `iosSimulatorArm64Test`) |
+| Pruebas del compartido | ✅ 111 en verde (`testAndroidHostTest` e `iosSimulatorArm64Test`) |
 | Pruebas de interfaz iOS | ✅ Jornada, Registros (2), Seguridad (2), Empresa Demo (3, con kiosco) |
 | Entorno | ✅ macOS 27.2.1 · Xcode 27.2 · simulador iOS 27.2 · Android Studio 2026.2 · SDK 37 · XcodeGen 2.49 |
 | Repo git | Rama `nativa` en [cris1059/apps](https://github.com/cris1059/apps) (público). `main` es la versión Capacitor archivada y no se toca |
@@ -48,11 +48,10 @@ Responsable **U** = usuario (decisión, cuenta o aprobación) · **C** = Claude.
 | C5–C6 | Envío de push y `GET /app-config` real | U (backend) | Push y versión mínima reales |
 | T1 | Corregir en el backend «Inicio de descanso registrada» → «registrado» | U (repo web) | Mensaje correcto en web y apps |
 | P14 | Probar en un iPhone real el lector QR con la cámara negada (mensaje + «Abrir ajustes»); el simulador no tiene cámara. Se suma a P9 | U | Cierre del punto i10 de la auditoría |
-| — | Mostrar en Perfil el aviso de «contraseña cambiada/creada» (`TEXTO_CONTRASENA_CAMBIADA`/`CREADA` ya en `TextosPerfil.kt`) y alinear `subtituloContrasena(false)` con `MiCuenta.jsx` | C | Mensajes iguales a la web |
 | — | `con_contrasena` solo llega con `/auth/yo`: tras un login normal la app no sabe si la persona tiene contraseña (igual que la web). Valorar pedirlo al backend en el login | U (backend) | «Primero crea una contraseña» siempre fiable |
 
 Detalle de cada cambio de backend: [backend-changes/control.md](../backend-changes/control.md) y [academy.md](../backend-changes/academy.md).
 
 ## Siguiente paso
-- **Claude:** SP-05: el aviso de contraseña cambiada en Perfil y el subtítulo de Contraseña igual a la web. Lo demás de SP-05 espera P7, P10 y C1–C6.
+- **Claude:** SP-05 no tiene más trabajo sin bloqueo: lo que falta espera P7, P10 y C1–C6. Lo siguiente que no depende de nadie es preparar SP-06 (beta) o empezar SP-07 (Academy · autenticación), según decida el usuario.
 - **Usuario:** P13 (protección de `nativa`); P4/P5 (cuentas de tienda, tardan días); decidir P7 y P11 (ahora incluye colores de estado y altura de botón); aprobar B1–B3 y C1–C4. Para subir los cambios: `/subir-cambios`.

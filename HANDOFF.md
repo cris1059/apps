@@ -4,17 +4,16 @@ Dónde se quedó la última sesión. Lo reescribe `/cerrar-tarea`. Estado y pend
 
 **Subplan activo:** SP-05 (Control · kiosco, app-config, offline, push, diseño y accesibilidad).
 
-**Última sesión:** íconos, marca y tipografía de Control y Academy.
-- **Íconos:** Control B (fondo oscuro con anillo lima) y Academy A (blanco con morado), hechos a partir del logo oficial. Generador en `scripts/iconos/`.
-- **Marca:** «ΛVΛNTCONTROL» / «ΛVΛNTACADEMY» como `Marca.jsx`. El inicio de sesión lleva panel oscuro, píldora y la frase que confirmó el usuario.
-- **Tipografía:** Inter + Inter Tight empaquetadas en las dos apps.
-- **Pruebas:** 107 compartidas, builds limpios y `FlujoEmpresaDemoUITests` 3/3. Una corrida falló una vez por un toque que no llegó (intermitente).
+**Última sesión:** íconos, marca y tipografía (PR #4), y luego el aviso de contraseña cambiada en Perfil (sin commit).
+- **Aviso:** al guardar la contraseña desde Perfil se muestra el mensaje de la web. Hay uno para «cambió» y otro para «ya puedes entrar con tu correo», y se borra al salir de la pestaña.
+- **Formulario:** el título y el subtítulo siguen `MiCuenta.jsx` («Crear contraseña» para quien entra desde Mi AvantCode).
+- **Pruebas:** 111 compartidas. Se probó en el emulador con `control-falso.js` y con el XCUITest de Seguridad en iOS. El backend real quedó levantado otra vez.
 
-**Siguiente acción:** el aviso de «contraseña cambiada» en Perfil y el subtítulo de Cambiar contraseña igual a la web. Cuando exista el inicio de sesión de Academy (SP-07), su panel ya tiene frase en `TextosMarca.kt`.
+**Siguiente acción:** SP-05 no tiene más trabajo sin bloqueo (P7, P10, C1–C6). Falta que el usuario elija entre preparar SP-06 (beta) o empezar SP-07 (Academy).
 
-**Por confirmar en un iPhone real:** que el teclado salga claro y que «¿Guardar contraseña?» se vea bien. La pantalla de entrar pide modo oscuro para que la hora salga clara.
+**Por confirmar en un iPhone real:** que el teclado salga claro y que «¿Guardar contraseña?» se vea bien en el inicio de sesión.
 
-**Git:** repo `github.com/cris1059/apps`, rama base `nativa` (`main` = Capacitor archivado, no se toca). Los cambios se suben **solo cuando el usuario lo pide**, con `/subir-cambios`. PR #2 y #3 ya fusionados. **Rama actual:** `sp-05/marca`.
+**Git:** repo `github.com/cris1059/apps`, rama base `nativa` (`main` = Capacitor archivado, no se toca). Los cambios se suben **solo cuando el usuario lo pide**, con `/subir-cambios`. PR #2 y #3 ya fusionados. **PR abierto:** [#4](https://github.com/cris1059/apps/pull/4) `sp-05/marca` → `nativa`, CI en verde (pendiente de merge por el usuario).
 
 **Pendiente del usuario:**
 - P11 (radios, modo oscuro, colores de estado, altura de botón), P13 y P7.

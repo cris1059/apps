@@ -122,3 +122,4 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
 - 2026-12-06 · Kiosco nativo y app-config en compartido + Android + iOS, probados contra el backend local.
 - 2026-12-06 · `/auditar-pantalla` en Hoy, Registros, Avisos, Perfil/PIN/Bloqueo y Kiosco/Actualizar (5 subagentes Sonnet en paralelo, una sola ronda de compilación al final). 107 pruebas compartidas, builds limpios y 3/3 pruebas de interfaz contra el backend real.
 - 2026-12-06 · Íconos de Control (B) y Academy (A), marca ΛVΛNT en las dos apps, Inter + Inter Tight y panel oscuro con frase en el inicio de sesión. Verificado en el emulador y el simulador.
+- 2026-12-06 · Aviso de «contraseña cambiada/creada» en Perfil y título/subtítulo del formulario como `MiCuenta.jsx`. 111 pruebas compartidas; probado con `control-falso.js` en el emulador y con `FlujoSeguridadUITests` en iOS.

@@ -292,3 +292,26 @@
   - Texto escrito en el campo de correo (iOS).
   - Etiquetas y áreas táctiles de 44 pt o más (mobile-mcp).
 - `FlujoEmpresaDemoUITests` contra el backend real → 3/3 (`** TEST SUCCEEDED **`) en la segunda corrida.
+
+## 2026-12-06 · SP-05 aviso de contraseña cambiada en Perfil
+**Hecho**
+- Al guardar la contraseña desde Perfil, Perfil muestra el mensaje de la web, con tono de éxito, y el lector de pantalla lo anuncia:
+  - Si la persona ya tenía contraseña: «Listo: tu contraseña cambió…».
+  - Si entraba solo desde Mi AvantCode: «Listo: ya puedes entrar también con tu correo…».
+- El aviso se borra al salir de la pestaña o al cerrar sesión.
+- Compartido:
+  - `ContrasenaUi.aviso`.
+  - `PerfilViewModel.aviso`, con `mostrarAviso` y `descartarAviso`.
+  - `tituloContrasena` y `subtituloContrasena` reciben `pideActual`. Quien no tiene contraseña ve «Crear contraseña» y el texto de `MiCuenta.jsx`; el cambio dice «Al cambiarla se cierran tus sesiones en otros dispositivos.».
+- Prueba nueva: `ContrasenaViewModelTest` (4). `FlujoSeguridadUITests.testPrimerAccesoYCambioDeContrasena` ahora revisa el aviso y que se borre.
+
+**Problemas y solución**
+- Android: al volver del formulario, Inicio regresaba a la pestaña Hoy porque salía de la composición. `SesionActiva` ahora lo envuelve en un `SaveableStateHolder`.
+- El agente de mobile-mcp no arrancó en el simulador iOS. Se verificó con el XCUITest.
+
+**Verificación**
+- `./gradlew testAndroidHostTest` → 111 pruebas, 0 fallos.
+- `installLocalDebug` OK; `xcodebuild` «Control Local» → BUILD SUCCEEDED.
+- Emulador con `control-falso.js`: cambiar la contraseña regresa a Perfil con el aviso, y el aviso se va al cambiar de pestaña.
+- `FlujoSeguridadUITests/testPrimerAccesoYCambioDeContrasena` contra `control-falso.js` → `** TEST SUCCEEDED **`.
+- Después se volvió a levantar el backend real (`entorno.sh arriba`).
