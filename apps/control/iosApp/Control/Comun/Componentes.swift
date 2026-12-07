@@ -1,4 +1,5 @@
 import SwiftUI
+import ControlKit
 
 /// Contenedor de los formularios de sesión (igual que `PantallaFormulario` de Android).
 struct PantallaFormulario<Contenido: View>: View {
@@ -9,8 +10,8 @@ struct PantallaFormulario<Contenido: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Espacio.l) {
-                Text("AvantCode Control").font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
-                Text(titulo).font(.largeTitle.bold()).foregroundStyle(Color.acTexto)
+                Text(TextosSesionKt.MARCA_CONTROL).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
+                Text(titulo).font(.largeTitle.bold()).foregroundStyle(Color.acTexto).accessibilityAddTraits(.isHeader)
                 if let subtitulo { Text(subtitulo).foregroundStyle(Color.acTexto3) }
                 contenido()
             }
@@ -24,11 +25,13 @@ struct PantallaFormulario<Contenido: View>: View {
     }
 }
 
-/// Campo de una línea. El ViewModel es la fuente de verdad, pero el campo guarda su propio texto:
-/// así no se pierden letras al escribir rápido, y si el ViewModel lo cambia (lo limpia tras un error,
-/// le quita lo que no son números…) se actualiza.
+/// Campo de una línea con su etiqueta visible arriba (como Android). El ViewModel es la fuente de verdad, pero el
+/// campo guarda su propio texto: así no se pierden letras al escribir rápido, y si el ViewModel lo cambia (lo limpia
+/// tras un error, le quita lo que no son números…) se actualiza.
 /// El ViewModel responde un poco después de cada letra: sus ecos («a», «ad»…) llegan cuando ya se escribió
 /// más. Por eso se recuerdan los textos enviados y un eco de cualquiera de ellos se ignora.
+/// Para encadenar campos, la pantalla pasa su `@FocusState` en `foco` con un `id` por campo: la tecla
+/// «Siguiente» (`tecla`) llama a `alEnviar`, que mueve el foco o envía el formulario.
 struct Campo: View {
     let etiqueta: String
     let valor: String
@@ -36,35 +39,62 @@ struct Campo: View {
     var secreto = false
     var teclado: UIKeyboardType = .default
     var contenido: UITextContentType? = nil
+    var mayusculas = false
     var ayuda: String? = nil
     var esError = false
+    var foco: FocusState<Int?>.Binding? = nil
+    var id = 0
+    var tecla: SubmitLabel = .next
     var alEnviar: () -> Void = {}
 
     @State private var texto = ""
     /// Textos enviados al ViewModel cuyo eco aún no llega.
     @State private var pendientes: [String] = []
+    /// Secreto a la vista (botón del ojo).
+    @State private var visible = false
+    /// Foco propio, para cuando la pantalla no pasa el suyo.
+    @FocusState private var enfocado: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Group {
+        VStack(alignment: .leading, spacing: Espacio.xs) {
+            // El lector de pantalla ya lee la etiqueta en el campo: aquí se oculta para no repetirla.
+            Text(etiqueta).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto).accessibilityHidden(true)
+            HStack(spacing: Espacio.xs) {
+                Group {
+                    if secreto && !visible {
+                        SecureField(etiqueta, text: $texto, prompt: Text(""))
+                    } else {
+                        TextField(etiqueta, text: $texto, prompt: Text(""))
+                            .autocorrectionDisabled()
+                    }
+                }
+                .keyboardType(teclado)
+                .textInputAutocapitalization(mayusculas ? .characters : .never)
+                .textContentType(contenido)
+                .submitLabel(tecla)
+                .onSubmit(alEnviar)
+                .accessibilityLabel(etiqueta)
+                .modifier(Enfoque(foco: foco, id: id, enfocado: $enfocado))
+                .frame(maxWidth: .infinity, minHeight: 52)
+                // Todo el recuadro enfoca el campo, no solo la línea del texto.
+                .contentShape(Rectangle())
+                .onTapGesture { if let foco { foco.wrappedValue = id } else { enfocado = true } }
                 if secreto {
-                    SecureField(etiqueta, text: $texto)
-                } else {
-                    TextField(etiqueta, text: $texto)
-                        .keyboardType(teclado)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    Button { visible.toggle() } label: {
+                        Image(systemName: visible ? "eye.slash" : "eye")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(Color.acTexto3)
+                    .accessibilityLabel(visible ? TextosSesionKt.OCULTAR_CONTRASENA : TextosSesionKt.MOSTRAR_CONTRASENA)
                 }
             }
-            .textContentType(contenido)
-            .submitLabel(.next)
-            .onSubmit(alEnviar)
-            .padding(.horizontal, Espacio.l)
-            .frame(height: 52)
+            .padding(.leading, Espacio.l)
+            .padding(.trailing, secreto ? Espacio.xs : Espacio.l)
             .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.medio))
             .overlay(RoundedRectangle(cornerRadius: Radio.medio).stroke(esError ? Color.acError : Color.acBorde))
             if let ayuda {
-                Text(ayuda).font(.footnote).foregroundStyle(esError ? Color.acError : Color.acTexto3)
+                Text(ayuda).font(.footnote).foregroundStyle(esError ? Color.acErrorTexto : Color.acTexto3)
             }
         }
         .onAppear { texto = valor; pendientes = [] }
@@ -84,6 +114,16 @@ struct Campo: View {
     }
 }
 
+/// Liga el campo al `@FocusState` de la pantalla, si lo pasó; si no, al foco propio del campo.
+private struct Enfoque: ViewModifier {
+    let foco: FocusState<Int?>.Binding?
+    let id: Int
+    let enfocado: FocusState<Bool>.Binding
+    func body(content: Content) -> some View {
+        if let foco { content.focused(foco, equals: id) } else { content.focused(enfocado) }
+    }
+}
+
 struct BotonPrincipal: View {
     let texto: String
     var habilitado = true
@@ -98,7 +138,7 @@ struct BotonPrincipal: View {
             .frame(maxWidth: .infinity, minHeight: 52)
         }
         .foregroundStyle(Color.acBlanco)
-        .background(Color.acNegro.opacity(habilitado && !cargando ? 1 : 0.4), in: Capsule())
+        .background(Color.acNegro.opacity(habilitado && !cargando ? 1 : Opacidad.deshabilitado), in: Capsule())
         .disabled(!habilitado || cargando)
     }
 }
@@ -107,8 +147,28 @@ struct BotonTexto: View {
     let texto: String
     let alPulsar: () -> Void
     var body: some View {
-        Button(texto, action: alPulsar).frame(maxWidth: .infinity).foregroundStyle(Color.acTexto)
+        // Toda la franja es tocable y mide al menos 44 pt.
+        Button(action: alPulsar) {
+            Text(texto).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .foregroundStyle(Color.acTexto)
     }
+}
+
+/// «Reintentar» tras un error de carga: ancho completo y al menos 44 pt de alto.
+struct BotonReintentar: View {
+    let alPulsar: () -> Void
+    var body: some View {
+        Button(action: alPulsar) {
+            Text(TextosComunesKt.BOTON_REINTENTAR).frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+    }
+}
+
+/// `true` si el equipo muestra la hora en 24 h (Ajustes › General › Fecha y hora).
+var usa24Horas: Bool {
+    !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
 }
 
 /// Mensaje de error; VoiceOver lo anuncia al aparecer.
@@ -123,6 +183,7 @@ struct MensajeError: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.acError.opacity(Opacidad.fondoError), in: RoundedRectangle(cornerRadius: Radio.medio))
                 .onAppear { UIAccessibility.post(notification: .announcement, argument: texto) }
+                .onChange(of: texto) { _, nuevo in UIAccessibility.post(notification: .announcement, argument: nuevo) }
         }
     }
 }
@@ -130,7 +191,7 @@ struct MensajeError: View {
 struct Cargando: View {
     var body: some View {
         VStack(spacing: Espacio.l) {
-            Text("AvantCode Control").font(.title2.bold())
+            Text(TextosSesionKt.MARCA_CONTROL).font(.title2.bold())
             ProgressView()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

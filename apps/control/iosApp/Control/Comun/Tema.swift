@@ -37,6 +37,7 @@ enum Opacidad {
     static let fondoError = Double(OpacidadesAC.shared.fondoError)
     static let superficieTenue = Double(OpacidadesAC.shared.superficieTenue)
     static let botonTenue = Double(OpacidadesAC.shared.botonTenue)
+    static let deshabilitado = Double(OpacidadesAC.shared.deshabilitado)
 }
 
 enum Espacio {

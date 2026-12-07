@@ -13,21 +13,22 @@ struct PerfilView: View {
         ScrollView {
             VStack(spacing: Espacio.l) {
                 Tarjeta {
-                    Dato(etiqueta: "Nombre", valor: u.nombre)
-                    if let c = u.correo { Dato(etiqueta: "Correo", valor: c) }
-                    if let pu = u.puesto { Dato(etiqueta: "Puesto", valor: pu) }
-                    if let n = u.numeroEmpleado { Dato(etiqueta: "Número de empleado", valor: n) }
-                    Dato(etiqueta: "Empresa", valor: perfil.empresa.nombre)
+                    Dato(etiqueta: TextosPerfilKt.ETIQUETA_NOMBRE, valor: u.nombre)
+                    if let c = u.correo { Dato(etiqueta: TextosSesionKt.ETIQUETA_CORREO, valor: c) }
+                    Dato(etiqueta: TextosPerfilKt.ETIQUETA_ROL, valor: TextosPerfilKt.nombreRol(rol: u.rol))
+                    if let pu = u.puesto { Dato(etiqueta: TextosPerfilKt.ETIQUETA_PUESTO, valor: pu) }
+                    if let n = u.numeroEmpleado { Dato(etiqueta: TextosPerfilKt.ETIQUETA_NUMERO_EMPLEADO, valor: n) }
+                    Dato(etiqueta: TextosPerfilKt.ETIQUETA_EMPRESA, valor: perfil.empresa.nombre)
                 }
                 Tarjeta {
                     Button(action: alCambiarContrasena) {
-                        Text("Cambiar contraseña").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Espacio.m)
+                        Text(TextosPerfilKt.FILA_CAMBIAR_CONTRASENA).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, Espacio.s).contentShape(Rectangle())
                     }
                     .foregroundStyle(Color.acTexto)
                     Divider()
                     if u.registraJornada {
                         Button { pin = true } label: {
-                            Text("PIN del kiosco").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Espacio.m)
+                            Text(TextosPerfilKt.FILA_PIN_KIOSCO).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, Espacio.s).contentShape(Rectangle())
                         }
                         .foregroundStyle(Color.acTexto)
                         Divider()
@@ -35,20 +36,21 @@ struct PerfilView: View {
                     if Biometria.disponible {
                         Toggle(isOn: Binding(get: { p.ui.boolValue }, set: cambiar)) {
                             VStack(alignment: .leading) {
-                                Text("Desbloquear con Face ID o código")
-                                Text("Se pide al volver a abrir la app.").font(.footnote).foregroundStyle(Color.acTexto3)
+                                Text(TextosPerfilKt.ETIQUETA_BIOMETRIA)
+                                Text(TextosPerfilKt.AYUDA_BIOMETRIA).font(.footnote).foregroundStyle(Color.acTexto3)
                             }
                         }
                         .tint(Color.acNegro)
                         .padding(.vertical, Espacio.s)
+                        .frame(minHeight: 44)
                     } else {
-                        Text("Este equipo no tiene Face ID, Touch ID ni código configurados.")
+                        Text(TextosPerfilKt.TEXTO_SIN_BIOMETRIA)
                             .font(.footnote).foregroundStyle(Color.acTexto3).padding(.vertical, Espacio.s)
                     }
                 }
                 MensajeError(texto: error)
                 Button(action: p.vm.cerrarSesion) {
-                    Text("Cerrar sesión").frame(maxWidth: .infinity, minHeight: 48)
+                    Text(TextosPerfilKt.BOTON_CERRAR_SESION).frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .foregroundStyle(Color.acTexto)
                 .overlay(Capsule().stroke(Color.acBorde))
@@ -57,15 +59,21 @@ struct PerfilView: View {
             .padding(Espacio.xl)
         }
         .background(Color.acFondo)
-        .navigationTitle("Perfil")
-        .sheet(isPresented: $pin) { PinView() }
+        .navigationTitle(TextosPerfilKt.TITULO_PERFIL)
+        .sheet(isPresented: $pin) {
+            PinView(sinContrasena: u.conContrasena?.boolValue == false, alCrearContrasena: {
+                pin = false
+                alCambiarContrasena()
+            })
+        }
     }
 
     /// Para activarlo se confirma primero que funciona en este equipo.
     private func cambiar(_ activar: Bool) {
+        error = nil
         guard activar else { p.vm.cambiarBiometria(activa: false); return }
         Task {
-            let r = await Biometria.pedir("Activar el desbloqueo")
+            let r = await Biometria.pedir(TextosPerfilKt.TITULO_ACTIVAR_BIOMETRIA)
             if r.ok { p.vm.cambiarBiometria(activa: true) } else { error = r.error }
         }
     }

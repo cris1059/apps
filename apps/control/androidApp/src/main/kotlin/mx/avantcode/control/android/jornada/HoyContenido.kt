@@ -1,5 +1,6 @@
 package mx.avantcode.control.android.jornada
 
+import android.text.format.DateFormat
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -8,16 +9,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -27,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,14 +42,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -56,9 +59,28 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.delay
+import mx.avantcode.control.android.R
+import mx.avantcode.control.android.comun.BotonReintentar
+import mx.avantcode.control.android.comun.BotonTexto
+import mx.avantcode.control.android.comun.Titulo
 import mx.avantcode.control.android.inicio.Dato
 import mx.avantcode.control.android.inicio.Tarjeta
 import mx.avantcode.control.jornada.Marcaje
+import mx.avantcode.control.jornada.descripcionMarcaje
+import mx.avantcode.control.jornada.formatoHora
+import mx.avantcode.control.jornada.HOY_BOTON_ABRIR_AJUSTES
+import mx.avantcode.control.jornada.HOY_BOTON_ACEPTO_AVISO
+import mx.avantcode.control.jornada.HOY_BOTON_AVISO_PRIVACIDAD
+import mx.avantcode.control.jornada.HOY_BOTON_CANCELAR_QR
+import mx.avantcode.control.jornada.HOY_BOTON_MARCAR_CON_QR
+import mx.avantcode.control.jornada.HOY_CARGANDO
+import mx.avantcode.control.jornada.HOY_ETIQUETA_LUGAR
+import mx.avantcode.control.jornada.HOY_ETIQUETA_TIEMPO_TRABAJADO
+import mx.avantcode.control.jornada.HOY_ETIQUETA_TURNO
+import mx.avantcode.control.jornada.HOY_MARCANDO_CON_QR
+import mx.avantcode.control.jornada.HOY_NOTA_REGISTROS
+import mx.avantcode.control.jornada.HOY_SIN_REGISTROS
+import mx.avantcode.control.jornada.HOY_TITULO_REGISTROS
 import mx.avantcode.control.jornada.TEXTO_AVISO_UBICACION
 import mx.avantcode.control.jornada.TITULO_AVISO_UBICACION
 import mx.avantcode.control.jornada.TextoConTono
@@ -67,6 +89,8 @@ import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.jornada.URL_AVISO_PRIVACIDAD
 import mx.avantcode.control.jornada.fechaLarga
 import mx.avantcode.control.jornada.lugarDe
+import mx.avantcode.control.jornada.notaJornadaTerminada
+import mx.avantcode.control.jornada.saludoHoy
 import mx.avantcode.control.jornada.reloj
 import mx.avantcode.control.jornada.textoEstadoMarcaje
 import mx.avantcode.control.jornada.tonoMarcaje
@@ -77,9 +101,6 @@ import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 
-private const val SIN_PERMISO =
-    "Para marcar, AvantCode Control necesita tu ubicación. Actívala en Ajustes › Apps › AvantCode Control › Permisos › Ubicación."
-
 /** Pestaña Hoy (SP-03): reloj del servidor, estado del día y marcaje con GPS o con el QR del kiosco. */
 @Composable
 fun HoyContenido(nombre: String, vm: HoyViewModel) {
@@ -87,7 +108,7 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
     val enlace by vm.enlacePendiente.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val vibrar = LocalHapticFeedback.current
-    val permiso = rememberPermisoUbicacion(alNegar = { vm.mostrarError(SIN_PERMISO) })
+    val permiso = rememberPermisoUbicacion(alNegar = vm::permisoUbicacionNegado)
 
     // Recarga al volver a la app y cada minuto mientras está a la vista.
     LifecycleResumeEffect(Unit) {
@@ -112,8 +133,10 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
         }
     }
     // El QR del kiosco escaneado con la cámara normal abrió la app.
-    LaunchedEffect(enlace, ui.datos != null) {
-        if (enlace != null && ui.datos != null) permiso.conUbicacion(vm::usarEnlace)
+    // Sin aceptar antes el aviso de ubicación no se usa: el enlace espera a que lo acepte.
+    val avisoAceptado = ui.datos?.aceptoUbicacion == true
+    LaunchedEffect(enlace, avisoAceptado) {
+        if (enlace != null && avisoAceptado) permiso.conUbicacion(vm::usarEnlace)
     }
     LaunchedEffect(ui.aviso) {
         when (ui.aviso?.tono) {
@@ -123,19 +146,24 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
         }
     }
 
-    Text("Hola, $nombre", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    val ahoraFormato = DateFormat.is24HourFormat(contexto)
+    Titulo(saludoHoy(nombre))
 
     val d = ui.datos
     if (d == null) {
         val error = ui.errorCarga
         if (error != null) {
             Aviso(TextoConTono(error, Tono.ERROR))
-            OutlinedButton(onClick = vm::reintentar, modifier = Modifier.fillMaxWidth()) { Text("Reintentar") }
+            BotonReintentar(vm::reintentar)
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Un solo elemento que TalkBack anuncia: indicador y texto juntos.
+            Row(
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(EspaciadoAC.m.dp))
-                Text("Cargando tu jornada…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(HOY_CARGANDO, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         return
@@ -143,8 +171,10 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
 
     Text(fechaLarga(d.fecha).replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+    ui.errorRecarga?.let { Aviso(TextoConTono(it, Tono.ERROR)) }
+
     if (!d.registraJornada) {
-        Aviso(TextoConTono("Tu empresa no te pidió registrar jornada. Si crees que es un error, avísale a quien administra.", Tono.INFO))
+        Aviso(TextoConTono(ui.textoSinJornada, Tono.INFO))
         return
     }
 
@@ -152,17 +182,16 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
     Tarjeta {
         Column(Modifier.fillMaxWidth().padding(vertical = EspaciadoAC.m.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                ui.horaServidor(ahora),
-                fontSize = 48.sp,
+                formatoHora(ui.horaServidor(ahora), ahoraFormato),
                 fontWeight = FontWeight.Bold,
                 // Números de ancho fijo: el reloj no «baila» cada segundo.
                 style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
             )
-            ui.estado(ahora)?.let { Spacer(Modifier.height(EspaciadoAC.s.dp)); Etiqueta(it) }
+            ui.estado(ahora, ahoraFormato)?.let { Spacer(Modifier.height(EspaciadoAC.s.dp)); Etiqueta(it) }
             if (ui.qr != null) {
                 Spacer(Modifier.height(EspaciadoAC.s.dp))
-                Etiqueta(TextoConTono("Marcando con el código QR del kiosco", Tono.INFO))
-                TextButton(onClick = vm::cancelarQR) { Text("Cancelar QR") }
+                Etiqueta(TextoConTono(HOY_MARCANDO_CON_QR, Tono.INFO))
+                BotonTexto(HOY_BOTON_CANCELAR_QR, vm::cancelarQR)
             }
         }
     }
@@ -174,8 +203,8 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
                 Text(TITULO_AVISO_UBICACION, fontWeight = FontWeight.SemiBold)
                 Text(TEXTO_AVISO_UBICACION, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val uri = LocalUriHandler.current
-                TextButton(onClick = { uri.openUri(URL_AVISO_PRIVACIDAD) }) { Text("Aviso de privacidad") }
-                Boton("Entendido, acepto", principal = true, cargando = ui.aceptandoAviso, habilitado = true, alPulsar = vm::aceptarAvisoUbicacion)
+                BotonTexto(HOY_BOTON_AVISO_PRIVACIDAD) { uri.openUri(URL_AVISO_PRIVACIDAD) }
+                Boton(HOY_BOTON_ACEPTO_AVISO, principal = true, cargando = ui.aceptandoAviso, habilitado = true, alPulsar = vm::aceptarAvisoUbicacion)
             }
         }
     } else {
@@ -193,11 +222,11 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
             }
             if (ui.puedeEscanearQR) {
                 Boton(
-                    texto = "Marcar con QR del kiosco",
+                    texto = HOY_BOTON_MARCAR_CON_QR,
                     principal = ui.botones.isEmpty(),
                     cargando = false,
                     habilitado = ui.marcando == null,
-                    icono = { Icon(Icons.Filled.Search, null) },
+                    icono = { Icon(painterResource(R.drawable.ic_qr), null) },
                     alPulsar = {
                         // Primero el permiso: tras leer el QR se marca de inmediato.
                         permiso.conUbicacion {
@@ -208,33 +237,34 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
             }
             ui.notaKiosco?.let { Nota(it) }
             d.terminada?.let {
-                Nota("Tu jornada de hoy quedó registrada (de ${it.entrada} a ${it.salida}). Mañana podrás registrar tu entrada. Si marcaste tu salida por error, pide una corrección en Registros.")
+                Nota(notaJornadaTerminada(it.entrada, it.salida, DateFormat.is24HourFormat(LocalContext.current)))
             }
         }
     }
 
     ui.aviso?.let { aviso ->
         Aviso(aviso)
-        if (aviso.texto == SIN_PERMISO) {
-            TextButton(onClick = {
+        if (ui.permisoNegado) {
+            BotonTexto(HOY_BOTON_ABRIR_AJUSTES) {
                 contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null)))
-            }) { Text("Abrir ajustes") }
+            }
         }
     }
 
     // Datos del día
     Tarjeta {
-        Dato("Lugar", textoLugar(d))
+        Dato(HOY_ETIQUETA_LUGAR, textoLugar(d))
         HorizontalDivider()
-        Dato("Mi turno", textoTurno(d))
+        Dato(HOY_ETIQUETA_TURNO, textoTurno(d, DateFormat.is24HourFormat(LocalContext.current)))
         HorizontalDivider()
-        Dato("Tiempo trabajado hoy", reloj(ui.segundosTrabajados(ahora)))
+        Dato(HOY_ETIQUETA_TIEMPO_TRABAJADO, reloj(ui.segundosTrabajados(ahora)))
     }
 
-    Text("Tus registros de hoy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-    val registros = d.marcajes.ifEmpty { d.hoy }
+    Text(HOY_TITULO_REGISTROS, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    // Lo más reciente arriba, como la web.
+    val registros = ui.registrosRecientesPrimero
     if (registros.isEmpty()) {
-        Text("Todavía no hay registros.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(HOY_SIN_REGISTROS, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         Tarjeta {
             registros.forEachIndexed { i, m ->
@@ -244,7 +274,7 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
         }
     }
     Text(
-        "Cada registro guarda la hora y tu ubicación del momento.",
+        HOY_NOTA_REGISTROS,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -266,7 +296,9 @@ private fun Boton(
     alPulsar: () -> Unit,
 ) {
     val forma = RoundedCornerShape(RadiosAC.pastilla.dp)
-    val mod = Modifier.fillMaxWidth().height(56.dp)
+    // Alto mínimo (no fijo): con letra grande el botón crece. Mientras marca, TalkBack anuncia el paso en curso.
+    val mod = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .then(if (cargando) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
     val contenido: @Composable () -> Unit = {
         if (cargando) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -285,20 +317,38 @@ private fun Boton(
     }
 }
 
-/** Un marcaje: hora, tipo, lugar y estado. [accion] agrega un botón al final (p. ej. «Corregir»). */
+/**
+ * Un marcaje: hora, tipo, lugar y estado. [accion] agrega un botón al final (p. ej. «Corregir»).
+ * TalkBack lee la fila de una vez; el botón de [accion] queda aparte.
+ * La hora sigue el formato del sistema (12 o 24 h) y su ancho crece con la letra grande.
+ */
 @Composable
-internal fun Registro(m: Marcaje, accion: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(vertical = EspaciadoAC.s.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(m.horaLocal, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), modifier = Modifier.width(64.dp))
-    Column(Modifier.weight(1f)) {
-        Text(m.tipo.texto)
-        val lugar = lugarDe(m)
-        if (lugar.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(lugar, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Registro(m: Marcaje, accion: (@Composable () -> Unit)? = null) {
+    val hora = formatoHora(m.horaLocal, DateFormat.is24HourFormat(LocalContext.current))
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = EspaciadoAC.s.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp),
+    ) {
+        Row(
+            Modifier.weight(1f).clearAndSetSemantics { contentDescription = descripcionMarcaje(m, hora) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp),
+        ) {
+            Text(hora, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), modifier = Modifier.widthIn(min = 64.dp))
+            // El estado va debajo: con la hora en 12 h («2:32 p. m.») y el lápiz, a la derecha no cabe.
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.xs.dp)) {
+                Text(m.tipo.texto)
+                val lugar = lugarDe(m)
+                if (lugar.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(lugar, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Etiqueta(TextoConTono(textoEstadoMarcaje(m.estado), tonoMarcaje(m.estado)))
             }
         }
+        accion?.invoke()
     }
-    Etiqueta(TextoConTono(textoEstadoMarcaje(m.estado), tonoMarcaje(m.estado)))
-    accion?.invoke()
 }

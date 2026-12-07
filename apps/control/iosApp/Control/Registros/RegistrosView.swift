@@ -11,12 +11,12 @@ struct RegistrosView: View {
         let ui = p.ui
         ScrollView {
             VStack(alignment: .leading, spacing: Espacio.l) {
-                BotonPrincipal(texto: "Pedir una corrección") { p.vm.abrirCorreccion(marcaje: nil) }
+                BotonPrincipal(texto: TextosRegistrosKt.BOTON_PEDIR_CORRECCION) { p.vm.abrirCorreccion(marcaje: nil) }
                 if let aviso = ui.aviso { AvisoTono(t: aviso) }
 
                 HStack {
                     Button { p.vm.anterior() } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                        .accessibilityLabel("Periodo anterior")
+                        .accessibilityLabel(TextosRegistrosKt.PERIODO_ANTERIOR)
                     VStack(spacing: 2) {
                         Text(ui.rango).fontWeight(.semibold)
                         if let r = ui.resumenPeriodo { Text(r).font(.footnote).foregroundStyle(Color.acTexto3) }
@@ -24,12 +24,15 @@ struct RegistrosView: View {
                     .frame(maxWidth: .infinity)
                     Button { p.vm.siguiente() } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
                         .disabled(ui.enHoy)
-                        .accessibilityLabel("Periodo siguiente")
+                        .accessibilityLabel(TextosRegistrosKt.PERIODO_SIGUIENTE)
                 }
                 .foregroundStyle(Color.acTexto)
 
+                // La recarga falló con datos en pantalla: el error va encima de ellos.
+                if ui.datos != nil, let e = ui.errorRecarga { MensajeError(texto: e) }
+
                 if !ui.correcciones.isEmpty {
-                    Text("Mis correcciones").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(TextosRegistrosKt.MIS_CORRECCIONES).font(.headline).accessibilityAddTraits(.isHeader)
                     Tarjeta {
                         ForEach(Array(ui.correcciones.prefix(8).enumerated()), id: \.offset) { i, c in
                             if i > 0 { Divider() }
@@ -40,7 +43,7 @@ struct RegistrosView: View {
 
                 if let datos = ui.datos {
                     if datos.jornadas.isEmpty {
-                        Tarjeta { Text("Sin registros en estas fechas").fontWeight(.semibold).padding(.vertical, Espacio.m) }
+                        Tarjeta { Text(TextosRegistrosKt.SIN_REGISTROS).fontWeight(.semibold).padding(.vertical, Espacio.m) }
                     } else {
                         ForEach(Array(datos.jornadas.enumerated()), id: \.offset) { _, j in
                             TarjetaJornada(j: j) { p.vm.abrirCorreccion(marcaje: $0) }
@@ -48,16 +51,16 @@ struct RegistrosView: View {
                     }
                 } else if let error = ui.errorCarga {
                     AvisoTono(t: TextoConTono(texto: error, tono: .error))
-                    Button("Reintentar", action: p.vm.reintentar).buttonStyle(.bordered)
+                    BotonReintentar(alPulsar: p.vm.reintentar)
                 } else {
-                    HStack(spacing: Espacio.m) { ProgressView(); Text("Cargando…").foregroundStyle(Color.acTexto3) }
+                    HStack(spacing: Espacio.m) { ProgressView(); Text(TextosRegistrosKt.CARGANDO_REGISTROS).foregroundStyle(Color.acTexto3) }
                 }
             }
             .padding(Espacio.xl)
         }
         .background(Color.acFondo)
-        .navigationTitle("Mis registros")
-        .refreshable { p.vm.cargar() }
+        .navigationTitle(TextosRegistrosKt.TITULO_REGISTROS)
+        .refreshable { try? await p.vm.recargar() }
         .onAppear { p.vm.cargar() }
         // La confirmación de la última corrección no sigue a la vista al volver a la pestaña.
         .onDisappear { p.vm.descartarAviso() }
@@ -73,12 +76,12 @@ private struct FilaCorreccion: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("\(c.tipo.texto) · \(TextosRegistrosKt.fechaCorta(fecha: c.fechaLocal)) \(c.horaLocal)").fontWeight(.medium)
+                Text(TextosRegistrosKt.tituloCorreccion(c: c, de24: usa24Horas)).fontWeight(.medium)
                 Spacer()
                 Etiqueta(t: TextoConTono(texto: c.estado.texto, tono: c.estado.tono))
             }
             Text(c.motivo).font(.footnote).foregroundStyle(Color.acTexto3).lineLimit(2)
-            if let r = c.comentario { Text("Respuesta: \(r)").font(.footnote) }
+            if let r = c.comentario { Text(TextosRegistrosKt.textoRespuesta(comentario: r)).font(.footnote) }
         }
         .padding(.vertical, Espacio.s)
         .accessibilityElement(children: .combine)
@@ -92,7 +95,7 @@ private struct TarjetaJornada: View {
         Tarjeta {
             VStack(alignment: .leading, spacing: 4) {
                 Text(TextosRegistrosKt.fechaCorta(fecha: j.fecha).capitalizandoPrimera).fontWeight(.bold).accessibilityAddTraits(.isHeader)
-                Text(TextosRegistrosKt.textoJornada(j: j)).font(.callout).foregroundStyle(Color.acTexto3)
+                Text(TextosRegistrosKt.textoJornada(j: j, de24: usa24Horas)).font(.callout).foregroundStyle(Color.acTexto3)
                 let etiquetas = TextosRegistrosKt.etiquetasJornada(j: j)
                 if !etiquetas.isEmpty {
                     HStack { ForEach(Array(etiquetas.enumerated()), id: \.offset) { _, e in Etiqueta(t: e) } }
@@ -102,10 +105,11 @@ private struct TarjetaJornada: View {
             Divider()
             ForEach(Array(j.marcajes.enumerated()), id: \.offset) { _, m in
                 Registro(m: m) {
-                    if m.metodo != "correccion" {
+                    // Más de 31 días: el servidor ya no acepta la corrección, así que no se ofrece.
+                    if TextosRegistrosKt.esCorregible(m: m, ahoraMs: Int64(Date().timeIntervalSince1970 * 1000)) {
                         Button { alCorregir(m) } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
                             .foregroundStyle(Color.acTexto3)
-                            .accessibilityLabel("Corregir \(m.tipo.texto.lowercased()) de las \(m.horaLocal)")
+                            .accessibilityLabel(TextosRegistrosKt.etiquetaCorregir(m: m, de24: usa24Horas))
                     }
                 }
             }
@@ -146,11 +150,11 @@ private struct HojaCorreccion: View {
                     Section { MensajeError(texto: e) }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
                 Section {
-                    Text("Tu administrador la revisa. Si la aprueba, el registro queda con la hora correcta y el original se conserva.")
+                    Text(TextosRegistrosKt.CORRECCION_EXPLICACION)
                         .font(.callout).foregroundStyle(Color.acTexto3)
                 }
-                Section("Registro") {
-                    Picker("Registro", selection: Binding(get: { f.tipo }, set: { vm.cambiarTipo(tipo: $0) })) {
+                Section(TextosRegistrosKt.CORRECCION_REGISTRO) {
+                    Picker(TextosRegistrosKt.CORRECCION_REGISTRO, selection: Binding(get: { f.tipo }, set: { vm.cambiarTipo(tipo: $0) })) {
                         ForEach(tipos, id: \.self) { Text($0.texto).tag($0) }
                     }
                     .pickerStyle(.inline)
@@ -158,13 +162,13 @@ private struct HojaCorreccion: View {
                 }
                 Section {
                     DatePicker(
-                        "Fecha",
+                        TextosRegistrosKt.CORRECCION_FECHA,
                         selection: Binding(get: { fechaDe(f.fecha) }, set: { vm.cambiarFecha(fecha: texto($0, "yyyy-MM-dd")) }),
                         in: fechaDe(f.fechaMinima)...fechaDe(f.fechaMaxima),
                         displayedComponents: .date
                     )
                     DatePicker(
-                        "Hora correcta",
+                        TextosRegistrosKt.CORRECCION_HORA,
                         selection: Binding(
                             get: { horaDe(f.hora) },
                             set: { vm.cambiarHora(hora: texto($0, "HH:mm")) }
@@ -172,30 +176,34 @@ private struct HojaCorreccion: View {
                         displayedComponents: .hourAndMinute
                     )
                     .environment(\.timeZone, zona)
-                    if f.hora.isEmpty {
-                        Text("Elige la hora correcta.").font(.footnote).foregroundStyle(Color.acTexto3)
-                    }
                 }
                 .environment(\.timeZone, zona)
-                Section("¿Qué pasó?") {
-                    TextField("Ej. Llegué a las 8:58 pero no tenía señal para marcar.",
+                Section(TextosRegistrosKt.CORRECCION_MOTIVO) {
+                    TextField(TextosRegistrosKt.CORRECCION_MOTIVO_EJEMPLO,
                               text: Binding(get: { f.motivo }, set: { vm.cambiarMotivo(motivo: $0) }), axis: .vertical)
                         .lineLimit(3...6)
                 }
             }
+            .disabled(f.enviando)
             .navigationTitle(f.titulo)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { vm.cerrarCorreccion() } }
+                ToolbarItem(placement: .cancellationAction) { Button(TextosRegistrosKt.CORRECCION_CANCELAR) { vm.cerrarCorreccion() }.disabled(f.enviando) }
                 ToolbarItem(placement: .confirmationAction) {
-                    if f.enviando { ProgressView() } else { Button("Enviar") { vm.enviarCorreccion() }.fontWeight(.semibold) }
+                    if f.enviando {
+                        ProgressView().accessibilityLabel(TextosRegistrosKt.CORRECCION_ENVIANDO)
+                    } else {
+                        Button(TextosRegistrosKt.CORRECCION_ENVIAR) { vm.enviarCorreccion() }.fontWeight(.semibold)
+                    }
                 }
             }
             .tint(Color.acTexto)
         }
+        // A medio envío no se cierra: la respuesta (o su error) debe llegar al formulario.
+        .interactiveDismissDisabled(f.enviando)
     }
 
-    /// La hora elegida en la fecha del formulario; sin hora, las 9:00.
+    /// La hora del formulario en su fecha (el ViewModel siempre trae una: la del marcaje o las 9:00).
     private func horaDe(_ hora: String) -> Date {
         let partes = hora.split(separator: ":").compactMap { Int($0) }
         var cal = Calendar(identifier: .gregorian)

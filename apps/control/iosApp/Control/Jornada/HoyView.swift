@@ -1,11 +1,6 @@
 import SwiftUI
 import ControlKit
 
-private let sinPermiso =
-    "Para marcar, AvantCode Control necesita tu ubicación. Actívala en Ajustes › AvantCode Control › Ubicación › Al usar la app."
-private let sinLector =
-    "Este equipo no puede leer códigos QR con la cámara. Usa tu número y PIN en el kiosco, o marca con tu ubicación."
-
 /// Pestaña Hoy (SP-03): reloj del servidor, estado del día y marcaje con GPS o con el QR del kiosco.
 /// Toda la lógica está en `HoyViewModel` (compartido con Android).
 struct HoyView: View {
@@ -16,6 +11,7 @@ struct HoyView: View {
     @State private var escaneando = false
     @Environment(\.scenePhase) private var fase
     @Environment(\.openURL) private var abrir
+    @ScaledMetric(relativeTo: .largeTitle) private var tamanoReloj: CGFloat = 48
 
     var body: some View {
         let ui = p.ui
@@ -25,18 +21,20 @@ struct HoyView: View {
                     contenido(ui, d)
                 } else if let error = ui.errorCarga {
                     AvisoTono(t: TextoConTono(texto: error, tono: .error))
-                    Button("Reintentar", action: p.vm.reintentar).buttonStyle(.bordered)
+                    BotonReintentar(alPulsar: p.vm.reintentar)
                 } else {
-                    HStack(spacing: Espacio.m) { ProgressView(); Text("Cargando tu jornada…").foregroundStyle(Color.acTexto3) }
+                    // Indicador y texto en un solo elemento para VoiceOver.
+                    HStack(spacing: Espacio.m) { ProgressView(); Text(TextosHoyKt.HOY_CARGANDO).foregroundStyle(Color.acTexto3) }
+                        .accessibilityElement(children: .combine)
                 }
             }
             .padding(Espacio.xl)
         }
         .background(Color.acFondo)
-        .navigationTitle("Hola, \(nombre)")
-        .refreshable { p.vm.cargar() }
+        .navigationTitle(TextosHoyKt.saludoHoy(nombre: nombre))
+        .refreshable { try? await p.vm.recargar() }
         .sheet(isPresented: $escaneando) { HojaLectorQR(alLeer: p.vm.alLeerQR(texto:)) }
-        .onAppear { permiso.alNegar = { p.vm.mostrarError(mensaje: sinPermiso) } }
+        .onAppear { permiso.alNegar = { p.vm.permisoUbicacionNegado() } }
         // Recarga al volver a la app y cada minuto; el resultado del último marcaje no sigue a la vista horas después.
         .onChange(of: fase) { _, f in
             if f == .active { p.vm.cargar() }
@@ -49,7 +47,8 @@ struct HoyView: View {
             }
         }
         // El QR del kiosco escaneado con la cámara normal abrió la app.
-        .onChange(of: EnlaceListo(enlace: enlace.valor as String?, cargado: ui.datos != nil), initial: true) { _, e in
+        // Sin aceptar antes el aviso de ubicación no se usa: el enlace espera a que lo acepte.
+        .onChange(of: EnlaceListo(enlace: enlace.valor as String?, cargado: ui.datos?.aceptoUbicacion == true), initial: true) { _, e in
             if e.enlace != nil, e.cargado { permiso.conUbicacion { p.vm.usarEnlace() } }
         }
         .onChange(of: ui.aviso?.texto) { _, _ in
@@ -65,19 +64,26 @@ struct HoyView: View {
     private func contenido(_ ui: HoyUi, _ d: Hoy) -> some View {
         Text(TextosJornadaKt.fechaLarga(fecha: d.fecha).capitalizandoPrimera).foregroundStyle(Color.acTexto3)
 
+        if let errorRecarga = ui.errorRecarga {
+            AvisoTono(t: TextoConTono(texto: errorRecarga, tono: .error))
+        }
+
         if !d.registraJornada {
-            AvisoTono(t: TextoConTono(texto: "Tu empresa no te pidió registrar jornada. Si crees que es un error, avísale a quien administra.", tono: .info))
+            AvisoTono(t: TextoConTono(texto: ui.textoSinJornada, tono: .info))
         } else {
             // Reloj y estado
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let ahora = Int64(ctx.date.timeIntervalSince1970 * 1000)
                 VStack(spacing: Espacio.s) {
-                    Text(ui.horaServidor(ahoraMs: ahora))
-                        .font(.system(size: 48, weight: .bold).monospacedDigit())
-                    if let e = ui.estado(ahoraMs: ahora) { Etiqueta(t: e) }
+                    // Formato del sistema (12 o 24 h); la letra crece con el tamaño de texto.
+                    Text(TextosJornadaKt.formatoHora(hhmm: ui.horaServidor(ahoraMs: ahora), de24: usa24Horas))
+                        .font(.system(size: tamanoReloj, weight: .bold).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    if let e = ui.estado(ahoraMs: ahora, de24: usa24Horas) { Etiqueta(t: e) }
                     if ui.qr != nil {
-                        Etiqueta(t: TextoConTono(texto: "Marcando con el código QR del kiosco", tono: .info))
-                        Button("Cancelar QR", action: p.vm.cancelarQR).foregroundStyle(Color.acTexto)
+                        Etiqueta(t: TextoConTono(texto: TextosHoyKt.HOY_MARCANDO_CON_QR, tono: .info))
+                        BotonTexto(texto: TextosHoyKt.HOY_BOTON_CANCELAR_QR, alPulsar: p.vm.cancelarQR)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -90,9 +96,8 @@ struct HoyView: View {
                     VStack(alignment: .leading, spacing: Espacio.s) {
                         Text(TextosJornadaKt.TITULO_AVISO_UBICACION).fontWeight(.semibold)
                         Text(TextosJornadaKt.TEXTO_AVISO_UBICACION).font(.callout).foregroundStyle(Color.acTexto3)
-                        Button("Aviso de privacidad") { abrir(URL(string: TextosJornadaKt.URL_AVISO_PRIVACIDAD)!) }
-                            .foregroundStyle(Color.acTexto)
-                        BotonPrincipal(texto: "Entendido, acepto", cargando: ui.aceptandoAviso, alPulsar: p.vm.aceptarAvisoUbicacion)
+                        BotonTexto(texto: TextosHoyKt.HOY_BOTON_AVISO_PRIVACIDAD) { abrir(URL(string: TextosJornadaKt.URL_AVISO_PRIVACIDAD)!) }
+                        BotonPrincipal(texto: TextosHoyKt.HOY_BOTON_ACEPTO_AVISO, cargando: ui.aceptandoAviso, alPulsar: p.vm.aceptarAvisoUbicacion)
                     }
                     .padding(.vertical, Espacio.s)
                 }
@@ -108,44 +113,44 @@ struct HoyView: View {
                         ) { permiso.conUbicacion { p.vm.marcar(tipo: tipo) } }
                     }
                     if ui.puedeEscanearQR {
-                        BotonMarcar(texto: "Marcar con QR del kiosco", icono: "qrcode.viewfinder", principal: ui.botones.isEmpty,
+                        BotonMarcar(texto: TextosHoyKt.HOY_BOTON_MARCAR_CON_QR, icono: "qrcode.viewfinder", principal: ui.botones.isEmpty,
                                     cargando: false, habilitado: ui.marcando == nil) {
                             // Primero el permiso: tras leer el QR se marca de inmediato.
                             permiso.conUbicacion {
-                                if LectorQR.disponible { escaneando = true } else { p.vm.mostrarError(mensaje: sinLector) }
+                                if LectorQR.disponible { escaneando = true } else { p.vm.mostrarError(mensaje: TextosHoyKt.HOY_SIN_LECTOR_QR) }
                             }
                         }
                     }
                     if let nota = ui.notaKiosco { Nota(texto: nota) }
                     if let t = d.terminada {
-                        Nota(texto: "Tu jornada de hoy quedó registrada (de \(t.entrada) a \(t.salida)). Mañana podrás registrar tu entrada. Si marcaste tu salida por error, pide una corrección en Registros.")
+                        Nota(texto: TextosHoyKt.notaJornadaTerminada(entrada: t.entrada, salida: t.salida, de24: usa24Horas))
                     }
                 }
             }
 
             if let aviso = ui.aviso {
                 AvisoTono(t: aviso)
-                if aviso.texto == sinPermiso {
-                    Button("Abrir ajustes") { abrir(URL(string: UIApplication.openSettingsURLString)!) }
-                        .foregroundStyle(Color.acTexto)
+                if ui.permisoNegado {
+                    BotonTexto(texto: TextosHoyKt.HOY_BOTON_ABRIR_AJUSTES) { abrir(URL(string: UIApplication.openSettingsURLString)!) }
                 }
             }
 
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Tarjeta {
-                    Dato(etiqueta: "Lugar", valor: TextosJornadaKt.textoLugar(d: d))
+                    Dato(etiqueta: TextosHoyKt.HOY_ETIQUETA_LUGAR, valor: TextosJornadaKt.textoLugar(d: d))
                     Divider()
-                    Dato(etiqueta: "Mi turno", valor: TextosJornadaKt.textoTurno(d: d))
+                    Dato(etiqueta: TextosHoyKt.HOY_ETIQUETA_TURNO, valor: TextosJornadaKt.textoTurno(d: d, de24: usa24Horas))
                     Divider()
-                    Dato(etiqueta: "Tiempo trabajado hoy",
+                    Dato(etiqueta: TextosHoyKt.HOY_ETIQUETA_TIEMPO_TRABAJADO,
                          valor: TextosJornadaKt.reloj(segundos: ui.segundosTrabajados(ahoraMs: Int64(ctx.date.timeIntervalSince1970 * 1000))))
                 }
             }
 
-            Text("Tus registros de hoy").font(.headline).accessibilityAddTraits(.isHeader)
-            let registros = d.marcajes.isEmpty ? d.hoy : d.marcajes
+            Text(TextosHoyKt.HOY_TITULO_REGISTROS).font(.headline).accessibilityAddTraits(.isHeader)
+            // Lo más reciente arriba, como la web.
+            let registros = ui.registrosRecientesPrimero
             if registros.isEmpty {
-                Text("Todavía no hay registros.").foregroundStyle(Color.acTexto3)
+                Text(TextosHoyKt.HOY_SIN_REGISTROS).foregroundStyle(Color.acTexto3)
             } else {
                 Tarjeta {
                     ForEach(Array(registros.enumerated()), id: \.offset) { i, m in
@@ -154,7 +159,7 @@ struct HoyView: View {
                     }
                 }
             }
-            Text("Cada registro guarda la hora y tu ubicación del momento.").font(.footnote).foregroundStyle(Color.acTexto3)
+            Text(TextosHoyKt.HOY_NOTA_REGISTROS).font(.footnote).foregroundStyle(Color.acTexto3)
         }
     }
 
@@ -192,8 +197,12 @@ private struct BotonMarcar: View {
         .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
         .background(principal ? Color.acNegro : Color.clear, in: Capsule())
         .overlay(Capsule().stroke(principal ? Color.clear : Color.acBorde))
-        .opacity(habilitado || cargando ? 1 : 0.5)
+        .opacity(habilitado || cargando ? 1 : Opacidad.deshabilitado)
         .disabled(!habilitado)
+        // Mientras marca, VoiceOver anuncia el paso en curso («Obteniendo tu ubicación…», «Guardando…»).
+        .onChange(of: texto) { _, nuevo in
+            if cargando { UIAccessibility.post(notification: .announcement, argument: nuevo) }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package mx.avantcode.control.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import mx.avantcode.control.jornada.Correccion
 import mx.avantcode.control.jornada.CuerpoCorreccion
+import mx.avantcode.control.jornada.HORA_INICIAL_CORRECCION
 import mx.avantcode.control.jornada.JornadaApi
 import mx.avantcode.control.jornada.Marcaje
 import mx.avantcode.control.jornada.MisRegistros
@@ -38,8 +40,8 @@ data class FormCorreccion(
     val tipo: TipoMarcaje = TipoMarcaje.ENTRADA,
     /** «AAAA-MM-DD» */
     val fecha: String,
-    /** «HH:mm» (vacío hasta que la elija). */
-    val hora: String = "",
+    /** «HH:mm»: el del marcaje que se corrige o [HORA_INICIAL_CORRECCION]; lo que muestra el selector es lo que se envía. */
+    val hora: String = HORA_INICIAL_CORRECCION,
     val motivo: String = "",
     val error: String? = null,
     val enviando: Boolean = false,
@@ -56,6 +58,8 @@ data class RegistrosUi(
     val datos: MisRegistros? = null,
     val correcciones: List<Correccion> = emptyList(),
     val errorCarga: String? = null,
+    /** La recarga falló con datos ya en pantalla: se muestra sobre ellos hasta que una recarga salga bien. */
+    val errorRecarga: String? = null,
     val recargando: Boolean = false,
     /** Confirmación tras enviar una corrección. */
     val aviso: TextoConTono? = null,
@@ -83,15 +87,23 @@ class RegistrosViewModel internal constructor(
     private val _ui = MutableStateFlow(periodo(hoy()))
     val ui: StateFlow<RegistrosUi> = _ui.asStateFlow()
 
+    private var carga: Job? = null
+
     init {
         cargar()
+    }
+
+    /** Lanza la carga y regresa cuando termina (para «jalar para recargar»). */
+    suspend fun recargar() {
+        cargar()
+        carga?.join()
     }
 
     fun cargar() {
         val s = _ui.value
         if (s.recargando) return
         _ui.update { it.copy(recargando = true) }
-        viewModelScope.launch {
+        carga = viewModelScope.launch {
             val registros = async { api.misRegistros(s.desde, s.hasta) }
             val correcciones = async { api.misCorrecciones() }
             val r = registros.await()
@@ -101,8 +113,14 @@ class RegistrosViewModel internal constructor(
                 if (u.desde != s.desde) return@update u.copy(recargando = false)
                 var n = u.copy(recargando = false)
                 when (r) {
-                    is Resultado.Exito -> n = n.copy(datos = r.valor, errorCarga = null)
-                    is Resultado.Fallo -> if (n.datos == null) n = n.copy(errorCarga = mensajeDe(r.error))
+                    // La más reciente arriba, como la web.
+                    is Resultado.Exito -> n = n.copy(
+                        datos = r.valor.copy(jornadas = r.valor.jornadas.sortedByDescending { it.fecha }),
+                        errorCarga = null,
+                        errorRecarga = null,
+                    )
+                    is Resultado.Fallo ->
+                        n = if (n.datos == null) n.copy(errorCarga = mensajeDe(r.error)) else n.copy(errorRecarga = mensajeDe(r.error))
                 }
                 if (c is Resultado.Exito) n = n.copy(correcciones = c.valor)
                 n
@@ -150,7 +168,7 @@ class RegistrosViewModel internal constructor(
                     idOriginal = marcaje?.id,
                     tipo = marcaje?.tipo ?: TipoMarcaje.ENTRADA,
                     fecha = marcaje?.fechaLocal ?: h.toString(),
-                    hora = marcaje?.horaLocal.orEmpty(),
+                    hora = marcaje?.horaLocal ?: HORA_INICIAL_CORRECCION,
                     fechaMinima = h.minus(DatePeriod(days = 31)).toString(),
                     fechaMaxima = h.toString(),
                 ),
@@ -158,7 +176,8 @@ class RegistrosViewModel internal constructor(
         }
     }
 
-    fun cerrarCorreccion() = _ui.update { it.copy(formulario = null) }
+    /** Mientras se envía no se cierra: la respuesta (o su error) debe llegar al formulario. */
+    fun cerrarCorreccion() = _ui.update { if (it.formulario?.enviando == true) it else it.copy(formulario = null) }
 
     fun cambiarTipo(tipo: TipoMarcaje) = editar { it.copy(tipo = tipo) }
     fun cambiarFecha(fecha: String) = editar { it.copy(fecha = fecha) }

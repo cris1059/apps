@@ -17,6 +17,9 @@ import mx.avantcode.control.jornada.TipoMarcaje
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.jornada.ZONA_EMPRESA
 import mx.avantcode.control.kiosco.EstadoKiosco
+import mx.avantcode.control.kiosco.KIOSCO_CARGANDO
+import mx.avantcode.control.kiosco.KIOSCO_ETIQUETA_NUMERO
+import mx.avantcode.control.kiosco.KIOSCO_ETIQUETA_PIN
 import mx.avantcode.control.kiosco.KioscoApi
 import mx.avantcode.control.kiosco.ModoKiosco
 import mx.avantcode.control.sesion.mensajeDe
@@ -38,6 +41,8 @@ data class KioscoUi(
     val desfaseMs: Long = 0,
     /** Enlace del QR: la cámara normal abre la app (o el panel) en «marcar». */
     val qr: String? = null,
+    /** El QR no se pudo renovar y ya venció: se oculta y la pantalla avisa que no hay conexión. */
+    val qrCaducado: Boolean = false,
     val paso: PasoKiosco = PasoKiosco.NUMERO,
     val numero: String = "",
     val pin: String = "",
@@ -53,10 +58,10 @@ data class KioscoUi(
     val codigoNormalizado: String get() = codigo.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
     val puedeActivar: Boolean get() = codigoNormalizado.length == 8 && !activando
     val puedeEntrar: Boolean get() = pin.length >= 4 && !ocupado
-    val lugar: String get() = estado?.let { listOfNotNull(it.empresa.nombre, it.sucursal.nombre, it.kiosco.nombre).joinToString(" · ") } ?: "Cargando…"
+    val lugar: String get() = estado?.let { listOfNotNull(it.empresa.nombre, it.sucursal.nombre, it.kiosco.nombre).joinToString(" · ") } ?: KIOSCO_CARGANDO
     /** Lo que se ve en el recuadro: el número, o un punto por cada dígito del PIN. */
     val pantalla: String get() = if (paso == PasoKiosco.PIN) "•".repeat(pin.length) else numero
-    val etiqueta: String get() = if (paso == PasoKiosco.PIN) "Tu PIN" else "Tu número de empleado"
+    val etiqueta: String get() = if (paso == PasoKiosco.PIN) KIOSCO_ETIQUETA_PIN else KIOSCO_ETIQUETA_NUMERO
 }
 
 /**
@@ -76,6 +81,17 @@ class KioscoViewModel internal constructor(
     val modoEstado: StateFlow<ModoKiosco.Estado> = modo.estado
 
     private var inactividad: Job? = null
+    private var entrando: Job? = null
+    private var cargando: Job? = null
+    private var qrCaduca: Job? = null
+
+    /** 2 con TalkBack/VoiceOver activo: se necesita más tiempo para escuchar y pulsar. */
+    private var factorEspera = 1L
+
+    /** La plataforma avisa si hay un lector de pantalla activo: los tiempos de inactividad se duplican. */
+    fun lectorDePantalla(activo: Boolean) {
+        factorEspera = if (activo) 2L else 1L
+    }
 
     // ── Activación ───────────────────────────────────────────────
 
@@ -105,6 +121,9 @@ class KioscoViewModel internal constructor(
     /** Sacar el equipo del modo kiosco (se borra la llave; para volver hace falta otro código). */
     fun salirDelModo() {
         inactividad?.cancel()
+        entrando?.cancel()
+        cargando?.cancel()
+        qrCaduca?.cancel()
         _ui.value = KioscoUi()
         modo.salir()
     }
@@ -114,7 +133,9 @@ class KioscoViewModel internal constructor(
     @OptIn(ExperimentalTime::class)
     fun cargarEstado() {
         if (modo.estado.value != ModoKiosco.Estado.ACTIVO) return
-        viewModelScope.launch {
+        // Si ya hay una consulta en curso no se encadena otra (sin red tardaría en responder y se acumularían).
+        if (cargando?.isActive == true) return
+        cargando = viewModelScope.launch {
             when (val r = api.estado()) {
                 is Resultado.Exito -> {
                     val e = r.valor
@@ -124,7 +145,14 @@ class KioscoViewModel internal constructor(
                             estado = e,
                             desfaseMs = servidor?.let { s -> s - ahoraMs() } ?: it.desfaseMs,
                             qr = "$urlPanel/panel/marcar?k=${e.qr.encodeURLParameter()}",
+                            qrCaducado = false,
                         )
+                    }
+                    // El QR vale ~1 minuto (2 ventanas): si no se renueva a tiempo, se oculta.
+                    qrCaduca?.cancel()
+                    qrCaduca = viewModelScope.launch {
+                        delay(e.qrCadaMs * 2)
+                        _ui.update { it.copy(qr = null, qrCaducado = true) }
                     }
                 }
                 // Sin red se queda el último estado: la hora sigue y el QR se renueva al volver la conexión.
@@ -171,6 +199,8 @@ class KioscoViewModel internal constructor(
     /** «Volver», «No soy yo», «Listo» y la inactividad: al inicio, sin número ni PIN en memoria. */
     fun reiniciar() {
         inactividad?.cancel()
+        // Si «Entrar» estaba en curso, su respuesta ya no cuenta: no puede dejar credenciales ni pasos de otra persona.
+        entrando?.cancel()
         _ui.update { it.copy(paso = PasoKiosco.NUMERO, numero = "", pin = "", persona = null, siguientes = emptyList(), mensaje = null, ocupado = false) }
     }
 
@@ -178,7 +208,7 @@ class KioscoViewModel internal constructor(
         val s = _ui.value
         if (s.paso != PasoKiosco.PIN || !s.puedeEntrar) return
         _ui.update { it.copy(ocupado = true, mensaje = null) }
-        viewModelScope.launch {
+        entrando = viewModelScope.launch {
             when (val r = api.identificar(s.numero, s.pin)) {
                 is Resultado.Exito -> _ui.update {
                     it.copy(ocupado = false, paso = PasoKiosco.ELEGIR, persona = r.valor.persona.nombre, siguientes = r.valor.siguientes)
@@ -212,9 +242,12 @@ class KioscoViewModel internal constructor(
         inactividad?.cancel()
         val s = _ui.value
         if (s.paso == PasoKiosco.NUMERO && s.numero.isEmpty()) return
-        val espera = if (s.paso == PasoKiosco.LISTO) LISTO_MS else INACTIVO_MS
+        val espera = (if (s.paso == PasoKiosco.LISTO) LISTO_MS else INACTIVO_MS) * factorEspera
         inactividad = viewModelScope.launch {
             delay(espera)
+            // Un marcaje en curso no se corta: al terminar, `vigilar()` arranca la cuenta otra vez.
+            val u = _ui.value
+            if (u.ocupado && u.paso == PasoKiosco.ELEGIR) return@launch
             reiniciar()
         }
     }
@@ -222,6 +255,8 @@ class KioscoViewModel internal constructor(
     private fun revisarInactivo(error: AppError) {
         if (error is AppError.NoAutorizado && error.codigo == "KIOSCO_INACTIVO") {
             inactividad?.cancel()
+            entrando?.cancel()
+            qrCaduca?.cancel()
             modo.desactivado()
             _ui.value = KioscoUi(mensaje = TextoConTono(mensajeDe(error), Tono.ERROR))
         }

@@ -7,14 +7,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import mx.avantcode.control.android.comun.BotonPrincipal
 import mx.avantcode.control.android.comun.PantallaFormulario
+import mx.avantcode.control.kiosco.ACTUALIZAR_ABRIR_PLAY
+import mx.avantcode.control.kiosco.ACTUALIZAR_TITULO
 
 /** La versión instalada es menor que la mínima de `/app-config`: solo queda actualizar. */
 @Composable
 fun ActualizarPantalla(mensaje: String) {
     val enlaces = LocalUriHandler.current
     val paquete = LocalContext.current.packageName.removeSuffix(".local")
-    PantallaFormulario(titulo = "Actualiza la app", subtitulo = null) {
+    PantallaFormulario(titulo = ACTUALIZAR_TITULO, subtitulo = null) {
         Text(mensaje, style = MaterialTheme.typography.bodyLarge)
-        BotonPrincipal("Abrir Google Play", { enlaces.openUri("https://play.google.com/store/apps/details?id=$paquete") })
+        // Sin Google Play (o sin navegador) `openUri` lanza: no debe tumbar la pantalla.
+        BotonPrincipal(
+            ACTUALIZAR_ABRIR_PLAY,
+            { runCatching { enlaces.openUri("https://play.google.com/store/apps/details?id=$paquete") } },
+        )
     }
 }

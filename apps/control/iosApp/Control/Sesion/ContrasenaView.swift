@@ -6,30 +6,32 @@ struct ContrasenaView: View {
     var alCerrarSesion: (() -> Void)? = nil
     var alTerminar: (() -> Void)? = nil
     @StateObject private var p = Pantalla(ControlViewModels.shared.contrasena()) { $0.ui }
+    @FocusState private var foco: Int?
 
     var body: some View {
         let ui = p.ui
         PantallaFormulario(
-            titulo: ui.primerAcceso ? "Crea tu contraseña" : "Cambiar contraseña",
-            subtitulo: ui.primerAcceso ? "Entraste con una contraseña temporal. Crea la tuya para continuar." : "Se cerrará tu sesión en los demás equipos."
+            titulo: TextosSesionKt.tituloContrasena(primerAcceso: ui.primerAcceso),
+            subtitulo: TextosSesionKt.subtituloContrasena(primerAcceso: ui.primerAcceso)
         ) {
-            MensajeError(texto: ui.error)
             if ui.pideActual {
-                Campo(etiqueta: "Contraseña actual", valor: ui.actual, alCambiar: p.vm.cambiarActual(v:),
-                      secreto: true, contenido: .password)
+                Campo(etiqueta: TextosSesionKt.ETIQUETA_CONTRASENA_ACTUAL, valor: ui.actual, alCambiar: p.vm.cambiarActual(v:),
+                      secreto: true, contenido: .password, foco: $foco, id: 0, alEnviar: { foco = 1 })
             }
-            Campo(etiqueta: "Nueva contraseña", valor: ui.nueva, alCambiar: p.vm.cambiarNueva(v:),
+            Campo(etiqueta: TextosSesionKt.ETIQUETA_CONTRASENA_NUEVA, valor: ui.nueva, alCambiar: p.vm.cambiarNueva(v:),
                   secreto: true, contenido: .newPassword,
-                  ayuda: ui.problema ?? "Al menos 8 caracteres, con letras y números.", esError: ui.problema != nil)
-            Campo(etiqueta: "Confirma la contraseña", valor: ui.confirmar, alCambiar: p.vm.cambiarConfirmar(v:),
+                  ayuda: ui.problema ?? TextosSesionKt.AYUDA_CONTRASENA_NUEVA, esError: ui.problema != nil,
+                  foco: $foco, id: 1, alEnviar: { foco = 2 })
+            Campo(etiqueta: TextosSesionKt.ETIQUETA_CONTRASENA_CONFIRMAR, valor: ui.confirmar, alCambiar: p.vm.cambiarConfirmar(v:),
                   secreto: true, contenido: .newPassword,
-                  ayuda: ui.noCoinciden ? "No coincide con la nueva contraseña." : nil, esError: ui.noCoinciden,
-                  alEnviar: p.vm.guardar)
-            BotonPrincipal(texto: "Guardar contraseña", habilitado: ui.puedeEnviar, cargando: ui.enviando, alPulsar: p.vm.guardar)
+                  ayuda: ui.noCoinciden ? TextosSesionKt.ERROR_NO_COINCIDE : nil, esError: ui.noCoinciden,
+                  foco: $foco, id: 2, tecla: .done, alEnviar: p.vm.guardar)
+            MensajeError(texto: ui.error)
+            BotonPrincipal(texto: TextosSesionKt.BOTON_GUARDAR_CONTRASENA, habilitado: ui.puedeEnviar, cargando: ui.enviando, alPulsar: p.vm.guardar)
             if ui.primerAcceso {
-                if let alCerrarSesion { BotonTexto(texto: "Salir", alPulsar: alCerrarSesion) }
+                if let alCerrarSesion { BotonTexto(texto: TextosSesionKt.BOTON_SALIR, alPulsar: alCerrarSesion) }
             } else if let alTerminar {
-                BotonTexto(texto: "Cancelar", alPulsar: alTerminar)
+                BotonTexto(texto: TextosSesionKt.BOTON_CANCELAR, alPulsar: alTerminar)
             }
         }
         .onChange(of: ui.guardada) { _, guardada in if guardada { alTerminar?() } }

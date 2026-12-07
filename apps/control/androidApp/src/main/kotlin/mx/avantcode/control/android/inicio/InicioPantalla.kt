@@ -1,6 +1,13 @@
 package mx.avantcode.control.android.inicio
 
+import mx.avantcode.control.ui.RegistrosViewModel
+import mx.avantcode.control.ui.HoyViewModel
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +20,17 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import mx.avantcode.control.avisos.PESTANA_AVISOS
+import mx.avantcode.control.avisos.PESTANA_HOY
+import mx.avantcode.control.avisos.PESTANA_PERFIL
+import mx.avantcode.control.avisos.PESTANA_REGISTROS
+import mx.avantcode.control.avisos.etiquetaPestanaAvisos
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -51,16 +68,21 @@ import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 
 private enum class Pestana(val titulo: String, val icono: ImageVector) {
-    HOY("Hoy", Icons.Filled.Home),
-    REGISTROS("Registros", Icons.Filled.DateRange),
-    AVISOS("Avisos", Icons.Filled.Notifications),
-    PERFIL("Perfil", Icons.Filled.Person),
+    HOY(PESTANA_HOY, Icons.Filled.Home),
+    REGISTROS(PESTANA_REGISTROS, Icons.Filled.DateRange),
+    AVISOS(PESTANA_AVISOS, Icons.Filled.Notifications),
+    PERFIL(PESTANA_PERFIL, Icons.Filled.Person),
 }
 
 /** Vista de empleado (Plan Maestro §3): Hoy · Registros · Avisos · Perfil. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InicioPantalla(perfil: Perfil, alCambiarContrasena: () -> Unit) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.HOY) }
+    // Atrás desde otra pestaña regresa a Hoy; en Hoy sale de la app.
+    BackHandler(enabled = pestana != Pestana.HOY) { pestana = Pestana.HOY }
+    // Cada pestaña guarda su propio desplazamiento al cambiar de una a otra.
+    val titular = rememberSaveableStateHolder()
     // Llegó el QR del kiosco por enlace: a la pestaña Hoy, que es la que marca.
     val qrPendiente by koinInject<BuzonEnlaces>().qr.collectAsStateWithLifecycle()
     LaunchedEffect(qrPendiente) { if (qrPendiente != null) pestana = Pestana.HOY }
@@ -90,40 +112,70 @@ fun InicioPantalla(perfil: Perfil, alCambiarContrasena: () -> Unit) {
                         icon = {
                             val insignia = estadoAvisos.insignia
                             if (p == Pestana.AVISOS && insignia != null) {
-                                BadgedBox(badge = { Badge { Text(insignia) } }) { Icon(p.icono, contentDescription = "$insignia sin leer") }
+                                BadgedBox(badge = { Badge(Modifier.clearAndSetSemantics { }) { Text(insignia) } }) { Icon(p.icono, contentDescription = null) }
                             } else {
                                 Icon(p.icono, contentDescription = null)
                             }
                         },
-                        label = { Text(p.titulo) },
+                        // Una sola etiqueta para el lector: «Avisos, 3 sin leer».
+                        label = {
+                            val descripcion = if (p == Pestana.AVISOS) etiquetaPestanaAvisos(estadoAvisos.insignia) else p.titulo
+                            Text(p.titulo, Modifier.clearAndSetSemantics { contentDescription = descripcion })
+                        },
                     )
                 }
             }
         },
     ) { margen ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(margen)
-                .verticalScroll(rememberScrollState())
-                .padding(EspaciadoAC.xl.dp),
-            verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp),
-        ) {
-            when (pestana) {
-                // Un ViewModel por persona: si cierra sesión y entra otra, no ve el día de la anterior.
-                Pestana.HOY -> HoyContenido(
-                    nombre = perfil.usuario.nombre.substringBefore(' '),
-                    vm = koinViewModel(key = "hoy-${perfil.usuario.id}"),
-                )
-                Pestana.REGISTROS -> RegistrosContenido(koinViewModel(key = "registros-${perfil.usuario.id}"))
-                Pestana.AVISOS -> AvisosContenido(avisos) { destino ->
-                    pestana = if (destino == DestinoAviso.Registros) Pestana.REGISTROS else Pestana.HOY
+        // Un ViewModel por persona: si cierra sesión y entra otra, no ve el día de la anterior.
+        val hoy: HoyViewModel = koinViewModel(key = "hoy-${perfil.usuario.id}")
+        val registros: RegistrosViewModel = koinViewModel(key = "registros-${perfil.usuario.id}")
+        val alcance = rememberCoroutineScope()
+        titular.SaveableStateProvider(pestana.name) {
+            val desplazamiento = rememberScrollState()
+            // Jalar para recargar en Hoy, Registros y Avisos. El indicador sigue solo al gesto,
+            // no a las recargas automáticas (al volver a la app, cada minuto…).
+            var refrescando by remember { mutableStateOf(false) }
+            val recargar: (suspend () -> Unit)? = when (pestana) {
+                Pestana.HOY -> hoy::recargar
+                Pestana.REGISTROS -> registros::recargar
+                Pestana.AVISOS -> avisos::recargar
+                Pestana.PERFIL -> null
+            }
+            val contenido: @Composable () -> Unit = {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(desplazamiento)
+                        .padding(EspaciadoAC.xl.dp),
+                    verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp),
+                ) {
+                    when (pestana) {
+                        Pestana.HOY -> HoyContenido(nombre = perfil.usuario.nombre.substringBefore(' '), vm = hoy)
+                        Pestana.REGISTROS -> RegistrosContenido(registros)
+                        Pestana.AVISOS -> AvisosContenido(avisos) { destino ->
+                            pestana = if (destino == DestinoAviso.Registros) Pestana.REGISTROS else Pestana.HOY
+                        }
+                        Pestana.PERFIL -> PerfilContenido(perfil, alCambiarContrasena)
+                    }
                 }
-                Pestana.PERFIL -> PerfilContenido(perfil, alCambiarContrasena)
+            }
+            Box(Modifier.fillMaxSize().padding(margen)) {
+                if (recargar != null) {
+                    PullToRefreshBox(
+                        isRefreshing = refrescando,
+                        onRefresh = {
+                            alcance.launch {
+                                refrescando = true
+                                try { recargar() } finally { refrescando = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { contenido() }
+                } else {
+                    contenido()
+                }
             }
         }
     }
 }
-
-@Composable
-internal fun Titulo(texto: String) = Text(texto, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)

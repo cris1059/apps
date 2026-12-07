@@ -60,22 +60,24 @@ enum class Tono { OK, AVISO, ERROR, INFO }
 data class TextoConTono(val texto: String, val tono: Tono)
 
 /** La frase principal del día. [minutosDesdeCarga] mantiene «llevas …» al día entre recargas. */
-fun estadoJornada(d: Hoy, minutosDesdeCarga: Int = 0): TextoConTono {
+/** [de24]: formato de hora del sistema (ver [formatoHora]). */
+fun estadoJornada(d: Hoy, minutosDesdeCarga: Int = 0, de24: Boolean = true): TextoConTono {
+    fun h(x: String?) = formatoHora(x.orEmpty(), de24)
     val r = d.resumen
     val ultima = d.marcajes.lastOrNull()
     val terminada = d.terminada
     return when {
         terminada != null -> TextoConTono(
-            "Tu jornada de hoy terminó: de ${terminada.entrada} a ${terminada.salida}, trabajaste ${duracion(terminada.minutos)}",
+            "Tu jornada de hoy terminó: de ${h(terminada.entrada)} a ${h(terminada.salida)}, trabajaste ${duracion(terminada.minutos)}",
             Tono.OK,
         )
-        r != null && r.abierta && r.enDescanso -> TextoConTono("En descanso desde las ${ultima?.horaLocal.orEmpty()}", Tono.INFO)
+        r != null && r.abierta && r.enDescanso -> TextoConTono("En descanso desde las ${h(ultima?.horaLocal)}", Tono.INFO)
         r != null && r.abierta -> TextoConTono(
-            "Trabajando desde las ${d.marcajes.firstOrNull()?.horaLocal.orEmpty()} · llevas ${duracion(r.minutosTrabajados + minutosDesdeCarga)}",
+            "Trabajando desde las ${h(d.marcajes.firstOrNull()?.horaLocal)} · llevas ${duracion(r.minutosTrabajados + minutosDesdeCarga)}",
             Tono.OK,
         )
         r?.salida != null && d.hoy.isNotEmpty() -> TextoConTono(
-            "Terminaste a las ${ultima?.horaLocal.orEmpty()}: trabajaste ${duracion(r.minutosTrabajados)}",
+            "Terminaste a las ${h(ultima?.horaLocal)}: trabajaste ${duracion(r.minutosTrabajados)}",
             Tono.OK,
         )
         else -> TextoConTono("Aún no registras tu entrada", Tono.INFO)
@@ -91,8 +93,8 @@ fun textoLugar(d: Hoy): String = when (d.modalidad) {
     else -> d.lugar?.nombre ?: d.modalidad
 }
 
-fun textoTurno(d: Hoy): String = d.turno?.let {
-    if (it.hoy) "${it.entrada} a ${it.salida}${it.tolerancia?.let { t -> " (tolerancia $t min)" }.orEmpty()}" else "Hoy no te toca trabajar"
+fun textoTurno(d: Hoy, de24: Boolean = true): String = d.turno?.let {
+    if (it.hoy) "${formatoHora(it.entrada, de24)} a ${formatoHora(it.salida, de24)}${it.tolerancia?.let { t -> " (tolerancia $t min)" }.orEmpty()}" else "Hoy no te toca trabajar"
 } ?: "Sin turno asignado"
 
 /** Texto corto del estado de un marcaje (como `ESTADOS_MARCAJE` de la web). */
@@ -105,7 +107,29 @@ fun textoEstadoMarcaje(estado: String): String = when (estado) {
     else -> estado
 }
 
-/** Lugar del marcaje, con «ubicación aproximada» si aplica. */
-fun lugarDe(m: Marcaje): String = listOfNotNull(m.lugar, if (m.aproximada) "ubicación aproximada" else null).joinToString(" · ")
+/** Lugar del marcaje, con «ubicación aproximada» y la distancia a la zona («a 35 m») como en la web. */
+fun lugarDe(m: Marcaje): String = listOfNotNull(
+    m.lugar,
+    if (m.aproximada) "ubicación aproximada" else null,
+    m.distancia?.let { "a ${kotlin.math.round(it).toLong()} m" },
+).joinToString(" · ")
+
+/**
+ * Hora «HH:mm» del servidor en el formato del sistema: igual si el equipo usa 24 h, o «9:05 a. m.» si usa 12 h.
+ * Si no tiene la forma esperada, se devuelve tal cual.
+ */
+fun formatoHora(hhmm: String, de24: Boolean): String {
+    if (de24) return hhmm
+    val partes = hhmm.split(':')
+    val h = partes.getOrNull(0)?.toIntOrNull() ?: return hhmm
+    val resto = partes.drop(1).joinToString(":")
+    if (resto.isEmpty() || h !in 0..23) return hhmm
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    return "$h12:$resto ${if (h < 12) "a. m." else "p. m."}"
+}
+
+/** Lo que lee el lector de pantalla para una fila de marcaje, de una sola vez. */
+fun descripcionMarcaje(m: Marcaje, hora: String): String =
+    listOf(hora, m.tipo.texto, lugarDe(m), textoEstadoMarcaje(m.estado)).filter { it.isNotEmpty() }.joinToString(", ")
 
 private fun dos(n: Long) = n.toString().padStart(2, '0')

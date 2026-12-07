@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import mx.avantcode.control.jornada.HOY_ERROR_LECTOR_QR
 
 /**
  * Lector de QR de Google (Play Services): abre su propia pantalla de cámara, sin pedir el permiso
@@ -19,7 +20,7 @@ object LectorQR {
             .startScan()
             .addOnSuccessListener { alLeer(it.rawValue) }
             .addOnFailureListener {
-                alFallar("No se pudo abrir el lector de QR. Revisa que Google Play Services esté actualizado o usa tu número y PIN en el kiosco.")
+                alFallar(HOY_ERROR_LECTOR_QR)
             }
     }
 }

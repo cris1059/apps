@@ -22,6 +22,11 @@
 - El simulador es solo arm64 (`EXCLUDED_ARCHS` para x86_64).
 - Xcode 27.2 no trae la app Simulator: Face ID no se puede registrar. Se prueba en un iPhone real (pendiente P9).
 - El simulador no tiene cámara: el lector QR (`DataScannerViewController`) se prueba en un equipo real.
+- `mobile-mcp` deja corriendo su agente de pruebas (`com.mobilenext.devicekit-iosUITests.xctrunner`) en el simulador y choca con los XCUITest. Antes de correr las pruebas de interfaz: `xcrun simctl terminate <simulador> com.mobilenext.devicekit-iosUITests.xctrunner`.
+- Si `testModoKiosco` falla a la mitad, la app queda en modo kiosco (la llave se guarda) y las demás pruebas no encuentran «Correo». Se arregla con una corrida en la que el kiosco termine, o saliendo del kiosco a mano.
+- Al entrar, iOS ofrece «¿Guardar contraseña?» porque los campos declaran usuario y contraseña. Las pruebas lo descartan con `descartarGuardarContrasena`.
+- La cortina de privacidad (`ControlApp.swift`) solo se muestra en `.background`. En `.inactive` tapaba los avisos del sistema y volvía lentas e inestables las pruebas de interfaz.
+- Las horas que ve la persona pasan por `TextosJornadaKt.formatoHora(hhmm:de24: usa24Horas)`.
 
 ## Pruebas de interfaz (`ControlUITests/`)
 - `FlujoJornadaUITests`, `FlujoRegistrosUITests` y `FlujoSeguridadUITests` corren contra `control-falso.js`.

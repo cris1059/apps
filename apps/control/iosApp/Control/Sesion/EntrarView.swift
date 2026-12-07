@@ -4,21 +4,52 @@ import ControlKit
 struct EntrarView: View {
     let aviso: String?
     @StateObject private var p = Pantalla(ControlViewModels.shared.entrar()) { $0.ui }
+    @FocusState private var foco: Int?
+    @State private var olvide = false
 
     var body: some View {
         let ui = p.ui
-        PantallaFormulario(titulo: "Inicia sesión", subtitulo: "Con el correo y la contraseña que te dio tu empresa.") {
-            MensajeError(texto: aviso)
-            Campo(etiqueta: "Correo", valor: ui.correo, alCambiar: p.vm.cambiarCorreo(v:),
-                  teclado: .emailAddress, contenido: .username)
-            Campo(etiqueta: "Contraseña", valor: ui.contrasena, alCambiar: p.vm.cambiarContrasena(v:),
-                  secreto: true, contenido: .password, alEnviar: p.vm.entrar)
-            MensajeError(texto: ui.error)
-            BotonPrincipal(texto: "Entrar", habilitado: ui.puedeEnviar, cargando: ui.enviando, alPulsar: p.vm.entrar)
-            Text("¿Olvidaste tu contraseña? Pídele al administrador de tu empresa que te envíe una temporal.")
-                .font(.footnote).foregroundStyle(Color.acTexto3)
+        PantallaFormulario(titulo: TextosSesionKt.TITULO_ENTRAR, subtitulo: TextosSesionKt.SUBTITULO_ENTRAR) {
+            Campo(etiqueta: TextosSesionKt.ETIQUETA_CORREO, valor: ui.correo, alCambiar: p.vm.cambiarCorreo(v:),
+                  teclado: .emailAddress, contenido: .username, foco: $foco, id: 0, alEnviar: { foco = 1 })
+            Campo(etiqueta: TextosSesionKt.ETIQUETA_CONTRASENA, valor: ui.contrasena, alCambiar: p.vm.cambiarContrasena(v:),
+                  secreto: true, contenido: .password, foco: $foco, id: 1, tecla: .go, alEnviar: p.vm.entrar)
+            // El error va junto al botón que lo provoca, igual en Android e iOS.
+            MensajeError(texto: ui.error ?? aviso)
+            BotonPrincipal(texto: TextosSesionKt.BOTON_ENTRAR, habilitado: ui.puedeEnviar, cargando: ui.enviando, alPulsar: p.vm.entrar)
+            BotonTexto(texto: TextosSesionKt.BOTON_OLVIDE) { olvide = true }
             // Tableta de la sucursal: se activa con el código de «Kioscos y dispositivos».
-            BotonTexto(texto: "Usar este equipo como kiosco", alPulsar: ControlViewModels.shared.modoKiosco().empezarActivacion)
+            BotonTexto(texto: TextosSesionKt.BOTON_USAR_KIOSCO, alPulsar: ControlViewModels.shared.modoKiosco().empezarActivacion)
         }
+        .sheet(isPresented: $olvide) { HojaOlvide() }
+    }
+}
+
+/// «¿Olvidaste tu contraseña?»: los dos casos de la web (equipo o dueño).
+private struct HojaOlvide: View {
+    @Environment(\.dismiss) private var cerrar
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Espacio.l) {
+                Text(TextosSesionKt.TITULO_OLVIDE).font(.title2.bold()).foregroundStyle(Color.acTexto)
+                    .accessibilityAddTraits(.isHeader)
+                Text(TextosSesionKt.TEXTO_OLVIDE_EQUIPO).foregroundStyle(Color.acTexto)
+                Text(TextosSesionKt.TEXTO_OLVIDE_DUENO).foregroundStyle(Color.acTexto)
+                if let correo = URL(string: "mailto:\(TextosSesionKt.CORREO_CONTACTO)") {
+                    Link(destination: correo) {
+                        Text(TextosSesionKt.BOTON_ESCRIBIR_CONTACTO).fontWeight(.semibold)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .contentShape(Capsule())
+                    }
+                    .foregroundStyle(Color.acTexto)
+                    .overlay(Capsule().stroke(Color.acBorde))
+                }
+                BotonPrincipal(texto: TextosSesionKt.BOTON_VOLVER_ENTRAR) { cerrar() }
+            }
+            .padding(Espacio.xl)
+        }
+        .background(Color.acFondo.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
     }
 }

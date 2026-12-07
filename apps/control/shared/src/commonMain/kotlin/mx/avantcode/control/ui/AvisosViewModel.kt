@@ -2,6 +2,7 @@ package mx.avantcode.control.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,8 @@ data class AvisosUi(
     val avisos: List<Aviso>? = null,
     val noLeidos: Int = 0,
     val errorCarga: String? = null,
+    /** La recarga falló con avisos ya en pantalla: se muestra encima y se limpia al recargar bien. */
+    val errorRecarga: String? = null,
     val recargando: Boolean = false,
     /** Dueño o administrador: puede encender y apagar los avisos automáticos de la empresa. */
     val esAdministrador: Boolean = false,
@@ -62,26 +65,45 @@ class AvisosViewModel internal constructor(
         cargar()
     }
 
+    private var carga: Job? = null
+
     fun cargar() {
-        if (_ui.value.recargando) return
-        _ui.update { it.copy(recargando = true) }
-        viewModelScope.launch {
-            when (val r = api.lista()) {
-                is Resultado.Exito -> _ui.update { it.copy(avisos = r.valor.avisos, noLeidos = r.valor.noLeidos, errorCarga = null) }
-                is Resultado.Fallo -> {
-                    sesion.manejarVencida(r.error)
-                    _ui.update { if (it.avisos == null) it.copy(errorCarga = mensajeDe(r.error)) else it }
+        lanzarCarga()
+    }
+
+    /** Para jalar para recargar: regresa cuando termina la carga (la plataforma muestra su indicador mientras). */
+    suspend fun recargar() {
+        lanzarCarga().join()
+    }
+
+    private fun lanzarCarga(): Job {
+        carga?.takeIf { it.isActive }?.let { return it }
+        _ui.update { it.copy(recargando = true, aviso = null) }
+        val trabajo = viewModelScope.launch {
+            try {
+                when (val r = api.lista()) {
+                    is Resultado.Exito -> _ui.update {
+                        it.copy(avisos = r.valor.avisos, noLeidos = r.valor.noLeidos, errorCarga = null, errorRecarga = null)
+                    }
+                    is Resultado.Fallo -> {
+                        sesion.manejarVencida(r.error)
+                        val texto = mensajeDe(r.error)
+                        _ui.update { if (it.avisos == null) it.copy(errorCarga = texto) else it.copy(errorRecarga = texto) }
+                    }
                 }
+                if (_ui.value.esAdministrador && _ui.value.preferencias == null) {
+                    (api.preferencias() as? Resultado.Exito)?.let { p -> _ui.update { it.copy(preferencias = p.valor) } }
+                }
+            } finally {
+                _ui.update { it.copy(recargando = false) }
             }
-            if (_ui.value.esAdministrador && _ui.value.preferencias == null) {
-                (api.preferencias() as? Resultado.Exito)?.let { p -> _ui.update { it.copy(preferencias = p.valor) } }
-            }
-            _ui.update { it.copy(recargando = false) }
         }
+        carga = trabajo
+        return trabajo
     }
 
     fun reintentar() {
-        _ui.update { it.copy(errorCarga = null) }
+        _ui.update { it.copy(errorCarga = null, errorRecarga = null) }
         cargar()
     }
 

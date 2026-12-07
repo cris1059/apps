@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
@@ -29,6 +31,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import mx.avantcode.control.android.comun.BotonPrincipal
 import mx.avantcode.control.android.comun.BotonTexto
 import mx.avantcode.control.android.comun.MensajeError
+import mx.avantcode.control.sesion.BOTON_CERRAR_SESION
+import mx.avantcode.control.sesion.BOTON_DESBLOQUEAR
+import mx.avantcode.control.sesion.TEXTO_BLOQUEO
+import mx.avantcode.control.sesion.TITULO_DESBLOQUEAR
+import mx.avantcode.control.sesion.saludoBloqueo
 import mx.avantcode.core.designsystem.EspaciadoAC
 
 /** Se muestra al volver a la app si la persona activó la biometría en Perfil. */
@@ -36,7 +43,7 @@ import mx.avantcode.core.designsystem.EspaciadoAC
 fun BloqueoPantalla(nombre: String, alDesbloquear: () -> Unit, alCerrarSesion: () -> Unit) {
     val actividad = LocalContext.current as FragmentActivity
     var error by remember { mutableStateOf<String?>(null) }
-    val pedir = { Biometria.pedir(actividad, "Desbloquear", alExito = alDesbloquear, alFallo = { error = it }) }
+    val pedir = { Biometria.pedir(actividad, TITULO_DESBLOQUEAR, alExito = alDesbloquear, alFallo = { error = it }) }
     // Se pide al volver a primer plano: si se pide con la app detenida, Android ignora el diálogo.
     // Una sola vez automática; después, con el botón (evita reabrirlo en bucle si la persona lo cancela).
     var pedidoAutomatico by rememberSaveable { mutableStateOf(false) }
@@ -48,17 +55,18 @@ fun BloqueoPantalla(nombre: String, alDesbloquear: () -> Unit, alCerrarSesion: (
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        // Con letra grande el contenido crece más que la pantalla: se desplaza y, si cabe, queda centrado.
         Column(
-            Modifier.safeDrawingPadding().padding(EspaciadoAC.xl.dp),
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(EspaciadoAC.xl.dp),
             verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
-            Text("Hola, ${nombre.substringBefore(' ')}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Desbloquea para continuar.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(saludoBloqueo(nombre), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(TEXTO_BLOQUEO, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MensajeError(error)
-            BotonPrincipal("Desbloquear", { error = null; pedir() })
-            BotonTexto("Cerrar sesión", alCerrarSesion)
+            BotonPrincipal(BOTON_DESBLOQUEAR, { error = null; pedir() })
+            BotonTexto(BOTON_CERRAR_SESION, alCerrarSesion)
         }
     }
 }

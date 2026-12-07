@@ -22,7 +22,7 @@ struct HolaView: View {
 
     var body: some View {
         VStack(spacing: Espacio.l) {
-            Text("AvantCode Academy").font(.title.bold())
+            Text("AvantCode Academy").font(.title.bold()).accessibilityAddTraits(.isHeader)
             Text("Ambiente: \(p.estado.ambiente)").foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: Espacio.s) {
                 switch onEnum(of: p.estado) {

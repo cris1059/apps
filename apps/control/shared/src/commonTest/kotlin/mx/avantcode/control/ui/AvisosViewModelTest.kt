@@ -117,4 +117,36 @@ class AvisosViewModelTest {
         assertTrue(vm.ui.value.preferencias!!.tipos.first { it.id == "salida_pendiente" }.activo)
         assertEquals("Esta sección es para quien administra la empresa.", vm.ui.value.aviso?.texto)
     }
+
+    @Test
+    fun siFallaLaRecargaConAvisosMuestraElErrorEncimaYSeLimpia() = runTest {
+        var fallar = false
+        val s = ServidorFalso("avisos" to { if (fallar) falla(HttpStatusCode.InternalServerError, "ERROR", "Algo falló.") else json(lista) })
+        val vm = armar(s)
+        fallar = true
+        vm.recargar()
+        assertEquals(3, vm.ui.value.avisos?.size)
+        assertNull(vm.ui.value.errorCarga)
+        assertEquals("Algo falló.", vm.ui.value.errorRecarga)
+        assertFalse(vm.ui.value.recargando)
+        fallar = false
+        vm.recargar()
+        assertNull(vm.ui.value.errorRecarga)
+    }
+
+    @Test
+    fun elErrorDeMarcarTodosSeLimpiaAlRecargar() = runTest {
+        val s = ServidorFalso("avisos" to { json(lista) }, "POST avisos/leidos" to { falla(HttpStatusCode.InternalServerError, "ERROR", "Algo falló.") })
+        val vm = armar(s)
+        vm.marcarTodos()
+        assertEquals(Tono.ERROR, vm.ui.value.aviso?.tono)
+        vm.recargar()
+        assertNull(vm.ui.value.aviso)
+    }
+
+    @Test
+    fun laEtiquetaDeLaPestanaDiceLosNoLeidosUnaSolaVez() {
+        assertEquals("Avisos", mx.avantcode.control.avisos.etiquetaPestanaAvisos(null))
+        assertEquals("Avisos, 3 sin leer", mx.avantcode.control.avisos.etiquetaPestanaAvisos("3"))
+    }
 }
