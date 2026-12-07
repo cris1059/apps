@@ -57,7 +57,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun EntrarPantalla(aviso: String?, vm: EntrarViewModel = koinViewModel(), kiosco: ModoKiosco = koinInject()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var olvide by rememberSaveable { mutableStateOf(false) }
-    PantallaFormulario(titulo = TITULO_ENTRAR, subtitulo = SUBTITULO_ENTRAR) {
+    PantallaFormulario(titulo = TITULO_ENTRAR, subtitulo = SUBTITULO_ENTRAR, panel = true) {
         Campo(
             ui.correo, vm::cambiarCorreo, ETIQUETA_CORREO,
             teclado = KeyboardType.Email, autocompletar = false, tipoContenido = ContentType.Username + ContentType.EmailAddress,

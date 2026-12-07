@@ -69,7 +69,10 @@ private struct SesionActiva: View {
                 InicioView(perfil: perfil, perfilVm: perfilVm, alCambiarContrasena: { cambiando += 1 })
                     .id(perfil.usuario.id)
                     .fullScreenCover(isPresented: Binding(get: { cambiando > 0 }, set: { if !$0 { cambiando = 0 } })) {
-                        ContrasenaView(alTerminar: { cambiando = 0 }).id(cambiando)
+                        ContrasenaView(alTerminar: { aviso in
+                            if let aviso { perfilVm.vm.mostrarAviso(texto: aviso) }
+                            cambiando = 0
+                        }).id(cambiando)
                     }
             }
         }

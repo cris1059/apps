@@ -85,7 +85,14 @@ final class FlujoSeguridadUITests: XCTestCase {
         app.buttons["Guardar contraseña"].tap()
         XCTAssertTrue(app.tabBars.buttons["Perfil"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Cambiar contraseña"].exists && app.secureTextFields["Contraseña actual"].exists)
+        // De vuelta en Perfil, el aviso de la web; se va al cambiar de pestaña.
+        let aviso = app.staticTexts["Listo: tu contraseña cambió. Se cerraron tus sesiones en otros dispositivos."]
+        XCTAssertTrue(aviso.waitForExistence(timeout: 10))
         attach("6-contrasena-cambiada")
+        app.tabBars.buttons["Hoy"].tap()
+        app.tabBars.buttons["Perfil"].tap()
+        XCTAssertTrue(app.buttons["Cambiar contraseña"].waitForExistence(timeout: 5))
+        XCTAssertFalse(aviso.exists)
     }
 
     func testBloqueoConFaceID() throws {

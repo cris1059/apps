@@ -4,6 +4,7 @@ import AcademyKit
 @main
 struct AcademyApp: App {
     init() {
+        AparienciaBarras.configurar()
         let info = Bundle.main.infoDictionary
         AcademyKoin_iosKt.iniciarAcademyIos(
             ambiente: info?["AMBIENTE"] as? String ?? "PROD",
@@ -12,7 +13,7 @@ struct AcademyApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { HolaView() }
+        WindowGroup { HolaView().font(.ac(.body)) }
     }
 }
 
@@ -22,7 +23,7 @@ struct HolaView: View {
 
     var body: some View {
         VStack(spacing: Espacio.l) {
-            Text("AvantCode Academy").font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Marca().accessibilityAddTraits(.isHeader)
             Text("Ambiente: \(p.estado.ambiente)").foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: Espacio.s) {
                 switch onEnum(of: p.estado) {
@@ -30,8 +31,8 @@ struct HolaView: View {
                     HStack(spacing: Espacio.m) { ProgressView(); Text("Conectando con el servidor…") }
                 case .conectado(let e):
                     Indicador(color: Color.acExito, texto: "Conectado")
-                    Text(e.servicio).font(.headline)
-                    Text("Hora del servidor: \(e.fechaServidor)").font(.footnote).foregroundStyle(.secondary)
+                    Text(e.servicio).font(.ac(.headline, .semibold))
+                    Text("Hora del servidor: \(e.fechaServidor)").font(.ac(.footnote)).foregroundStyle(.secondary)
                 case .error(let e):
                     Indicador(color: Color.acError, texto: "Sin conexión")
                     Text(e.mensaje)
@@ -54,7 +55,7 @@ private struct Indicador: View {
     let color: Color
     let texto: String
     var body: some View {
-        HStack(spacing: Espacio.s) { Circle().fill(color).frame(width: 10, height: 10); Text(texto).fontWeight(.semibold) }
+        HStack(spacing: Espacio.s) { Circle().fill(color).frame(width: 10, height: 10); Text(texto).font(.ac(.body, .semibold)) }
     }
 }
 

@@ -9,7 +9,7 @@ struct EntrarView: View {
 
     var body: some View {
         let ui = p.ui
-        PantallaFormulario(titulo: TextosSesionKt.TITULO_ENTRAR, subtitulo: TextosSesionKt.SUBTITULO_ENTRAR) {
+        PantallaFormulario(titulo: TextosSesionKt.TITULO_ENTRAR, subtitulo: TextosSesionKt.SUBTITULO_ENTRAR, panel: true) {
             Campo(etiqueta: TextosSesionKt.ETIQUETA_CORREO, valor: ui.correo, alCambiar: p.vm.cambiarCorreo(v:),
                   teclado: .emailAddress, contenido: .username, foco: $foco, id: 0, alEnviar: { foco = 1 })
             Campo(etiqueta: TextosSesionKt.ETIQUETA_CONTRASENA, valor: ui.contrasena, alCambiar: p.vm.cambiarContrasena(v:),
@@ -32,13 +32,13 @@ private struct HojaOlvide: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Espacio.l) {
-                Text(TextosSesionKt.TITULO_OLVIDE).font(.title2.bold()).foregroundStyle(Color.acTexto)
+                Text(TextosSesionKt.TITULO_OLVIDE).font(.ac(.title2, .bold)).foregroundStyle(Color.acTexto)
                     .accessibilityAddTraits(.isHeader)
                 Text(TextosSesionKt.TEXTO_OLVIDE_EQUIPO).foregroundStyle(Color.acTexto)
                 Text(TextosSesionKt.TEXTO_OLVIDE_DUENO).foregroundStyle(Color.acTexto)
                 if let correo = URL(string: "mailto:\(TextosSesionKt.CORREO_CONTACTO)") {
                     Link(destination: correo) {
-                        Text(TextosSesionKt.BOTON_ESCRIBIR_CONTACTO).fontWeight(.semibold)
+                        Text(TextosSesionKt.BOTON_ESCRIBIR_CONTACTO).font(.ac(.body, .semibold))
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .contentShape(Capsule())
                     }

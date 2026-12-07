@@ -15,7 +15,7 @@ struct PinView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Espacio.l) {
                     if sinContrasena {
-                        Text(TextosPerfilKt.TITULO_PIN_SIN_CONTRASENA).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                        Text(TextosPerfilKt.TITULO_PIN_SIN_CONTRASENA).font(.ac(.title3, .bold)).accessibilityAddTraits(.isHeader)
                         Text(TextosPerfilKt.TEXTO_PIN_SIN_CONTRASENA).foregroundStyle(Color.acTexto3)
                         BotonPrincipal(texto: TextosPerfilKt.BOTON_CREAR_CONTRASENA, alPulsar: alCrearContrasena)
                     } else if let listo = ui.listo {

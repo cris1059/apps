@@ -23,12 +23,18 @@ web: --ac-* en sistema.css  ──(a mano, con /tokens-web)──►  core:desig
 | Tema | Web | Apps | Qué hacer |
 |---|---|---|---|
 | Radios | `--ac-radio-sm` 12 · `--ac-radio` 20 · `--ac-radio-lg` 24 · `--ac-radio-xl` 32 (Academy `sitio.css`: 28 y 40) | `chico` 8 · `medio` 12 · `grande` 20 | **No coinciden.** Decidir si las apps siguen la escala de la web |
-| Tipografía | Inter (texto) / Inter Tight (títulos) + `--ac-track-*` (solo en `estilos/demo/panel.css`; el resto son `em` sueltos) | Fuente del sistema; sin escala tipográfica ni tracking | Decidir si se empaqueta Inter (pendiente desde SP-02) |
+| Tipografía | Inter (texto) / Inter Tight (títulos) + `--ac-track-*` (solo en `estilos/demo/panel.css`; el resto son `em` sueltos) | ✅ Empaquetadas (2026-12-06): títulos en Inter Tight con tracking negativo, texto en Inter (`TemaAC.kt` / `Font.ac`) | — |
 | Movimiento | `--ac-ease` y duraciones de .2s / .3s | Sin token | Solo si se agregan animaciones propias |
 | Colores de estado | `control.css`: #b42318 / #0b655d / #8a5a00 sobre fondos claros | `exito` / `error` / `aviso` (+ `*Texto` y `OpacidadesAC.fondo*`) | Decidir cuál manda (P11) |
 | Acentos | tailwind `teal` (50/500/700) y `violeta` | Sin token | Decidir si entran (P11) |
 | Altura de botón | — | 48, 52, 56, 60 y 64 sueltos (Android: 52 y 56 según pantalla) | Decidir si se tokeniza (P11) |
 | Modo oscuro | La web no tiene | Solo claro | Decisión de producto antes de la beta (no inventar paleta oscura) |
+
+## Marca
+- Como `Layout/Marca.jsx` del sistema interno: logo circular + «ΛVΛNT» (peso 600) + producto (peso 300), junto, en Inter Tight con 0.08 em. Constantes en `core:designsystem/Marca.kt` (`MarcaAC`); el producto («CONTROL», «ACADEMY») va en los textos de cada app.
+- Componente `Marca(claro:)` en cada plataforma; el lector de pantalla lo oye como un solo elemento con el nombre de la app.
+- Inicio de sesión: panel oscuro arriba (marca, píldora y frase de dos tonos) y el formulario en una tarjeta clara que monta sobre él. Frases en `TextosSesion.kt` / `TextosMarca.kt`.
+- Íconos: Control fondo oscuro con anillo lima, Academy blanco con morado. Se regeneran con `scripts/iconos/generar-iconos.swift` a partir del logo oficial.
 
 ## Mínimos de UI nativa (cada pantalla)
 - **Áreas táctiles:** 44×44 pt (iOS) y 48×48 dp (Android).

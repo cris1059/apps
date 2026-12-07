@@ -12,7 +12,7 @@
 - **Diseño, íconos y accesibilidad:** revisión final de cada pantalla antes de SP-06.
 
 **Criterio de terminado:** el kiosco y la versión mínima están probados en Android e iOS contra el backend local (empresa ficticia, ver el README). Offline y push quedan en su propio bloque cuando se destraben.
-**Estado:** 🟡 Kiosco nativo y app-config ✅ en compartido + Android + iOS. Faltan íconos y accesibilidad; offline y push bloqueados.
+**Estado:** 🟡 Kiosco nativo, app-config, auditoría de pantallas, íconos y marca ✅ en compartido + Android + iOS. Offline y push bloqueados.
 
 ## Lo que dice el backend
 Fuentes: `routes/kiosco.js`, `utils/kiosco.js`. Web: `paginas/Kiosco.jsx`.
@@ -60,7 +60,8 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
 ### Pendiente en este bloque
 - [x] `/tokens-web`: comparar los tokens de la web con `Tokens.kt`. Brechas en `docs/DISENO.md`; decisiones en P11.
 - [x] Quitar los valores sueltos que no requieren decisión: textos y opacidades de estado, blanco, superficie tenue y tema de Academy iOS.
-- [ ] Íconos de la app (Control y Academy) con la marca: adaptive icon en Android y AppIcon en iOS.
+- [x] Íconos de la app (Control y Academy) con la marca: adaptive icon en Android y AppIcon en iOS. Control: propuesta B (fondo oscuro, anillo lima); Academy: propuesta A (blanco, morado). Generador: `scripts/iconos/generar-iconos.swift`.
+- [x] Marca «ΛVΛNTCONTROL» / «ΛVΛNTACADEMY» (como `Marca.jsx` del sistema interno) e inicio de sesión con panel oscuro y frase.
 - [x] `/auditar-pantalla` en cada pantalla de Control (diseño nativo, tokens y accesibilidad: TalkBack / VoiceOver, letra grande, contraste, áreas táctiles), en este orden:
   - [x] Entrar · Dos pasos · Contraseña
   - [x] Hoy
@@ -68,7 +69,7 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
   - [x] Avisos
   - [x] Perfil · PIN del kiosco · Bloqueo
   - [x] Kiosco · Actualizar
-- [ ] Aplicar las decisiones de P11 (radios, Inter, modo oscuro): pendiente desde SP-02.
+- [ ] Aplicar las decisiones de P11 (radios, modo oscuro, colores de estado, altura de botón). Inter + Inter Tight ✅ 2026-12-06.
 
 ## Pendientes (bloqueados)
 | Qué | Espera |
@@ -110,7 +111,15 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
   - La cortina de privacidad de iOS en `.inactive` tapaba los avisos del sistema y hacía las pruebas de interfaz 3-4 veces más lentas: solo se muestra en `.background`.
   - `FLAG_SECURE` solo en compilaciones no depurables: en la variante local las capturas de verificación saldrían en negro.
 
+- **Marca, íconos y tipografía:**
+  - La web escribe la marca junta («ΛVΛNTCODE»): prefijo en peso 600 y producto en 300, Inter Tight con 0.08 em. Constantes en `core:designsystem/Marca.kt` (`MarcaAC`).
+  - Inter (texto) e Inter Tight (títulos) van empaquetadas (OFL, licencias en `docs/licencias/`): `res/font/` en Android y `Fuentes/` + `UIAppFonts` en iOS.
+  - Sobre el panel oscuro la hora y la batería salían oscuras. Android cambia los íconos de la barra de estado solo mientras se ve el panel; iOS pide esquema oscuro en esa pantalla, con el texto de los campos y el teclado fijos en claro.
+  - En iOS el fondo del panel dentro del `ScrollView` no llegaba bajo la barra de estado: el fondo de la pantalla pinta esa franja con el tono de arriba del panel (degradado vertical para que no se note la unión).
+
 ## Registro
 - 2026-12-06 · Se crea el subplan. Se empieza por el kiosco y app-config, que no dependen de nadie.
 - 2026-12-06 · Kiosco nativo y app-config en compartido + Android + iOS, probados contra el backend local.
 - 2026-12-06 · `/auditar-pantalla` en Hoy, Registros, Avisos, Perfil/PIN/Bloqueo y Kiosco/Actualizar (5 subagentes Sonnet en paralelo, una sola ronda de compilación al final). 107 pruebas compartidas, builds limpios y 3/3 pruebas de interfaz contra el backend real.
+- 2026-12-06 · Íconos de Control (B) y Academy (A), marca ΛVΛNT en las dos apps, Inter + Inter Tight y panel oscuro con frase en el inicio de sesión. Verificado en el emulador y el simulador.
+- 2026-12-06 · Aviso de «contraseña cambiada/creada» en Perfil y título/subtítulo del formulario como `MiCuenta.jsx`. 111 pruebas compartidas; probado con `control-falso.js` en el emulador y con `FlujoSeguridadUITests` en iOS.

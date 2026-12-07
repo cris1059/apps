@@ -18,8 +18,8 @@ struct RegistrosView: View {
                     Button { p.vm.anterior() } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                         .accessibilityLabel(TextosRegistrosKt.PERIODO_ANTERIOR)
                     VStack(spacing: 2) {
-                        Text(ui.rango).fontWeight(.semibold)
-                        if let r = ui.resumenPeriodo { Text(r).font(.footnote).foregroundStyle(Color.acTexto3) }
+                        Text(ui.rango).font(.ac(.body, .semibold))
+                        if let r = ui.resumenPeriodo { Text(r).font(.ac(.footnote)).foregroundStyle(Color.acTexto3) }
                     }
                     .frame(maxWidth: .infinity)
                     Button { p.vm.siguiente() } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
@@ -32,7 +32,7 @@ struct RegistrosView: View {
                 if ui.datos != nil, let e = ui.errorRecarga { MensajeError(texto: e) }
 
                 if !ui.correcciones.isEmpty {
-                    Text(TextosRegistrosKt.MIS_CORRECCIONES).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(TextosRegistrosKt.MIS_CORRECCIONES).font(.ac(.headline, .semibold)).accessibilityAddTraits(.isHeader)
                     Tarjeta {
                         ForEach(Array(ui.correcciones.prefix(8).enumerated()), id: \.offset) { i, c in
                             if i > 0 { Divider() }
@@ -43,7 +43,7 @@ struct RegistrosView: View {
 
                 if let datos = ui.datos {
                     if datos.jornadas.isEmpty {
-                        Tarjeta { Text(TextosRegistrosKt.SIN_REGISTROS).fontWeight(.semibold).padding(.vertical, Espacio.m) }
+                        Tarjeta { Text(TextosRegistrosKt.SIN_REGISTROS).font(.ac(.body, .semibold)).padding(.vertical, Espacio.m) }
                     } else {
                         ForEach(Array(datos.jornadas.enumerated()), id: \.offset) { _, j in
                             TarjetaJornada(j: j) { p.vm.abrirCorreccion(marcaje: $0) }
@@ -76,12 +76,12 @@ private struct FilaCorreccion: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(TextosRegistrosKt.tituloCorreccion(c: c, de24: usa24Horas)).fontWeight(.medium)
+                Text(TextosRegistrosKt.tituloCorreccion(c: c, de24: usa24Horas)).font(.ac(.body, .medium))
                 Spacer()
                 Etiqueta(t: TextoConTono(texto: c.estado.texto, tono: c.estado.tono))
             }
-            Text(c.motivo).font(.footnote).foregroundStyle(Color.acTexto3).lineLimit(2)
-            if let r = c.comentario { Text(TextosRegistrosKt.textoRespuesta(comentario: r)).font(.footnote) }
+            Text(c.motivo).font(.ac(.footnote)).foregroundStyle(Color.acTexto3).lineLimit(2)
+            if let r = c.comentario { Text(TextosRegistrosKt.textoRespuesta(comentario: r)).font(.ac(.footnote)) }
         }
         .padding(.vertical, Espacio.s)
         .accessibilityElement(children: .combine)
@@ -94,8 +94,8 @@ private struct TarjetaJornada: View {
     var body: some View {
         Tarjeta {
             VStack(alignment: .leading, spacing: 4) {
-                Text(TextosRegistrosKt.fechaCorta(fecha: j.fecha).capitalizandoPrimera).fontWeight(.bold).accessibilityAddTraits(.isHeader)
-                Text(TextosRegistrosKt.textoJornada(j: j, de24: usa24Horas)).font(.callout).foregroundStyle(Color.acTexto3)
+                Text(TextosRegistrosKt.fechaCorta(fecha: j.fecha).capitalizandoPrimera).font(.ac(.body, .bold)).accessibilityAddTraits(.isHeader)
+                Text(TextosRegistrosKt.textoJornada(j: j, de24: usa24Horas)).font(.ac(.callout)).foregroundStyle(Color.acTexto3)
                 let etiquetas = TextosRegistrosKt.etiquetasJornada(j: j)
                 if !etiquetas.isEmpty {
                     HStack { ForEach(Array(etiquetas.enumerated()), id: \.offset) { _, e in Etiqueta(t: e) } }
@@ -151,7 +151,7 @@ private struct HojaCorreccion: View {
                 }
                 Section {
                     Text(TextosRegistrosKt.CORRECCION_EXPLICACION)
-                        .font(.callout).foregroundStyle(Color.acTexto3)
+                        .font(.ac(.callout)).foregroundStyle(Color.acTexto3)
                 }
                 Section(TextosRegistrosKt.CORRECCION_REGISTRO) {
                     Picker(TextosRegistrosKt.CORRECCION_REGISTRO, selection: Binding(get: { f.tipo }, set: { vm.cambiarTipo(tipo: $0) })) {
@@ -193,7 +193,7 @@ private struct HojaCorreccion: View {
                     if f.enviando {
                         ProgressView().accessibilityLabel(TextosRegistrosKt.CORRECCION_ENVIANDO)
                     } else {
-                        Button(TextosRegistrosKt.CORRECCION_ENVIAR) { vm.enviarCorreccion() }.fontWeight(.semibold)
+                        Button(TextosRegistrosKt.CORRECCION_ENVIAR) { vm.enviarCorreccion() }.font(.ac(.body, .semibold))
                     }
                 }
             }

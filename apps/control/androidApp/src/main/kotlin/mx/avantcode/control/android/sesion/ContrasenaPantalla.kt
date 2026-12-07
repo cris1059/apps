@@ -25,14 +25,17 @@ import mx.avantcode.control.ui.ContrasenaViewModel
 
 /**
  * Primer acceso (obligatorio, sin «Cancelar») o cambio desde Perfil.
- * [alTerminar] se llama al guardar o cancelar en el modo cambio.
+ * [alTerminar] se llama al guardar (con el aviso para Perfil) o al cancelar (`null`) en el modo cambio.
  */
 @Composable
-fun ContrasenaPantalla(vm: ContrasenaViewModel, alTerminar: (() -> Unit)? = null, alCerrarSesion: (() -> Unit)? = null) {
+fun ContrasenaPantalla(vm: ContrasenaViewModel, alTerminar: ((aviso: String?) -> Unit)? = null, alCerrarSesion: (() -> Unit)? = null) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    LaunchedEffect(ui.guardada) { if (ui.guardada) alTerminar?.invoke() }
+    LaunchedEffect(ui.guardada) { if (ui.guardada) alTerminar?.invoke(ui.aviso) }
 
-    PantallaFormulario(titulo = tituloContrasena(ui.primerAcceso), subtitulo = subtituloContrasena(ui.primerAcceso)) {
+    PantallaFormulario(
+        titulo = tituloContrasena(ui.primerAcceso, ui.pideActual),
+        subtitulo = subtituloContrasena(ui.primerAcceso, ui.pideActual),
+    ) {
         if (ui.pideActual) Campo(ui.actual, vm::cambiarActual, ETIQUETA_CONTRASENA_ACTUAL, secreto = true, tipoContenido = ContentType.Password)
         Campo(
             ui.nueva, vm::cambiarNueva, ETIQUETA_CONTRASENA_NUEVA, secreto = true, tipoContenido = ContentType.NewPassword,
@@ -45,6 +48,6 @@ fun ContrasenaPantalla(vm: ContrasenaViewModel, alTerminar: (() -> Unit)? = null
         )
         MensajeError(ui.error)
         BotonPrincipal(BOTON_GUARDAR_CONTRASENA, vm::guardar, habilitado = ui.puedeEnviar, cargando = ui.enviando)
-        if (ui.primerAcceso) alCerrarSesion?.let { BotonTexto(BOTON_SALIR, it) } else alTerminar?.let { BotonTexto(BOTON_CANCELAR, it) }
+        if (ui.primerAcceso) alCerrarSesion?.let { BotonTexto(BOTON_SALIR, it) } else alTerminar?.let { BotonTexto(BOTON_CANCELAR, { it(null) }) }
     }
 }

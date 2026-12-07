@@ -27,7 +27,7 @@ struct BloqueoView: View {
     private var contenido: some View {
         VStack(spacing: Espacio.l) {
             Image(systemName: "lock.fill").font(.largeTitle).imageScale(.large).accessibilityHidden(true)
-            Text(TextosPerfilKt.saludoBloqueo(nombre: nombre)).font(.title.bold()).multilineTextAlignment(.center)
+            Text(TextosPerfilKt.saludoBloqueo(nombre: nombre)).font(.ac(.title, .bold)).multilineTextAlignment(.center)
             Text(TextosPerfilKt.TEXTO_BLOQUEO).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
             MensajeError(texto: error)
             BotonPrincipal(texto: TextosPerfilKt.BOTON_DESBLOQUEAR) { pedir() }

@@ -27,7 +27,7 @@ private struct ActivarKiosco: View {
             BotonPrincipal(texto: TextosKioscoKt.KIOSCO_BOTON_ACTIVAR, habilitado: ui.puedeActivar, cargando: ui.activando, alPulsar: p.vm.activar)
             BotonTexto(texto: TextosKioscoKt.KIOSCO_BOTON_VOLVER_SESION, alPulsar: p.vm.cancelarActivacion)
             Text(TextosKioscoKt.KIOSCO_NOTA_ACTIVAR)
-                .font(.footnote).foregroundStyle(Color.acTexto3)
+                .font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
         }
     }
 }
@@ -112,7 +112,7 @@ private struct Encabezado: View {
         let tamanoHora = grande ? tamanoBase * 1.6 : tamanoBase
         VStack(spacing: 4) {
             // Mantener presionada la marca saca del modo kiosco (con confirmación): no está a la vista del personal.
-            Text(TextosSesionKt.MARCA_CONTROL).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
+            Text(TextosSesionKt.MARCA_CONTROL).font(.ac(.subheadline, .medium)).foregroundStyle(Color.acTexto3)
                 .padding(.horizontal, Espacio.m)
                 .frame(minHeight: 44)
                 .contentShape(Capsule())
@@ -120,10 +120,10 @@ private struct Encabezado: View {
                 .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in alSalir() })
                 .accessibilityHint(TextosKioscoKt.KIOSCO_SALIR_PISTA)
                 .accessibilityAction(named: TextosKioscoKt.KIOSCO_SALIR_ACCION, alSalir)
-            Text(p.ui.lugar).font(.callout).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
+            Text(p.ui.lugar).font(.ac(.callout)).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let hora = p.vm.hora()
-                Text(TextosJornadaKt.formatoHora(hhmm: hora, de24: usa24Horas)).font(.system(size: tamanoHora, weight: .semibold)).monospacedDigit().foregroundStyle(Color.acTexto)
+                Text(TextosJornadaKt.formatoHora(hhmm: hora, de24: usa24Horas)).font(.ac(tamano: tamanoHora, .semibold, titulo: true)).monospacedDigit().foregroundStyle(Color.acTexto)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .accessibilityLabel(TextosKioscoKt.kioscoHoraDescripcion(hora: hora, de24: usa24Horas))
             }
@@ -147,7 +147,7 @@ private struct QrKiosco: View {
                     .padding(Espacio.l)
                     .background(Color.acBlanco, in: RoundedRectangle(cornerRadius: Radio.grande))
                 Text(TextosKioscoKt.KIOSCO_QR_AYUDA)
-                    .font(.footnote).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
+                    .font(.ac(.footnote)).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
             }
         }
@@ -162,7 +162,7 @@ private struct Marcar: View {
         VStack(alignment: .leading, spacing: Espacio.l) {
             switch ui.paso {
             case .elegir:
-                Text(TextosKioscoKt.kioscoSaludo(persona: ui.persona)).font(.largeTitle.weight(.semibold)).foregroundStyle(Color.acTexto)
+                Text(TextosKioscoKt.kioscoSaludo(persona: ui.persona)).font(.ac(.largeTitle, .semibold)).foregroundStyle(Color.acTexto)
                     .accessibilityAddTraits(.isHeader)
                 if ui.siguientes.isEmpty {
                     Text(TextosKioscoKt.KIOSCO_JORNADA_TERMINADA)
@@ -170,7 +170,7 @@ private struct Marcar: View {
                 ForEach(ui.siguientes, id: \.self) { t in
                     let principal = t == .entrada || t == .salida
                     Button { p.vm.marcar(tipo: t) } label: {
-                        Group { if ui.ocupado { ProgressView() } else { Text(t.accion).font(.title3.weight(.semibold)) } }
+                        Group { if ui.ocupado { ProgressView() } else { Text(t.accion).font(.ac(.title3, .semibold)) } }
                             .frame(maxWidth: .infinity, minHeight: 64)
                     }
                     .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
@@ -185,9 +185,9 @@ private struct Marcar: View {
                     .background(Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
             default:
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(ui.etiqueta).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
+                    Text(ui.etiqueta).font(.ac(.subheadline, .medium)).foregroundStyle(Color.acTexto3)
                     Text(ui.pantalla.isEmpty ? " " : ui.pantalla)
-                        .font(.title.weight(.semibold)).kerning(6).monospacedDigit()
+                        .font(.ac(.title, .semibold)).kerning(6).monospacedDigit()
                         // Un número largo se reduce o pasa a otra línea; no se corta.
                         .lineLimit(2).minimumScaleFactor(0.5)
                         .padding(.horizontal, Espacio.l).padding(.vertical, Espacio.s)
@@ -212,7 +212,7 @@ private struct Marcar: View {
                     }
                 }
                 Text(TextosKioscoKt.KIOSCO_AYUDA_PIN)
-                    .font(.footnote).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
+                    .font(.ac(.footnote)).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -238,7 +238,7 @@ private struct Teclado: View {
                                 Group {
                                     if t == "⌫" { Image(systemName: "delete.left") } else { Text(t) }
                                 }
-                                .font(.title.weight(.semibold))
+                                .font(.ac(.title, .semibold))
                                 .frame(maxWidth: .infinity, minHeight: 60)
                             }
                             .foregroundStyle(Color.acTexto)
@@ -280,7 +280,7 @@ struct ActualizarView: View {
         // La liga a la App Store se agrega cuando exista la ficha (P4).
         PantallaFormulario(titulo: TextosKioscoKt.ACTUALIZAR_TITULO) {
             Text(mensaje).foregroundStyle(Color.acTexto)
-            Text(TextosKioscoKt.ACTUALIZAR_BUSCAR_APP_STORE).font(.footnote).foregroundStyle(Color.acTexto3)
+            Text(TextosKioscoKt.ACTUALIZAR_BUSCAR_APP_STORE).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
         }
     }
 }

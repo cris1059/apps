@@ -27,6 +27,9 @@
 - Al entrar, iOS ofrece «¿Guardar contraseña?» porque los campos declaran usuario y contraseña. Las pruebas lo descartan con `descartarGuardarContrasena`.
 - La cortina de privacidad (`ControlApp.swift`) solo se muestra en `.background`. En `.inactive` tapaba los avisos del sistema y volvía lentas e inestables las pruebas de interfaz.
 - Las horas que ve la persona pasan por `TextosJornadaKt.formatoHora(hhmm:de24: usa24Horas)`.
+- Fuentes: usa `.font(.ac(.estilo, .peso))` (Inter / Inter Tight empaquetadas, escalan con Dynamic Type), no `.font(.title)` a secas. Barras y pestañas las configura `AparienciaBarras.configurar()`.
+- `PantallaFormulario(panel: true)` pide `.preferredColorScheme(.dark)` para que la hora y la batería salgan claras sobre el panel. Por eso los campos fijan su color de texto (`acTexto`) y el teclado es claro (`UITextField.appearance().keyboardAppearance`). Un color del sistema (`.primary`, `Color(.label)`) en esa pantalla se vería blanco.
+- Un fondo con `ignoresSafeArea` dentro de un `ScrollView` no llega bajo la barra de estado: pinta esa franja con el fondo de la pantalla, fuera del `ScrollView`.
 
 ## Pruebas de interfaz (`ControlUITests/`)
 - `FlujoJornadaUITests`, `FlujoRegistrosUITests` y `FlujoSeguridadUITests` corren contra `control-falso.js`.

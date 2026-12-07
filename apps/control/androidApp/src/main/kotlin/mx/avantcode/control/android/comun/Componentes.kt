@@ -1,5 +1,26 @@
 package mx.avantcode.control.android.comun
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -57,29 +78,98 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 import mx.avantcode.control.BOTON_REINTENTAR
 import mx.avantcode.control.android.R
-import mx.avantcode.control.sesion.MARCA_CONTROL
+import mx.avantcode.control.sesion.PANEL_ETIQUETA
+import mx.avantcode.control.sesion.PANEL_FRASE
+import mx.avantcode.control.sesion.PANEL_FRASE_TENUE
 import mx.avantcode.control.sesion.MOSTRAR_CONTRASENA
 import mx.avantcode.control.sesion.OCULTAR_CONTRASENA
+import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
+import mx.avantcode.core.designsystem.OpacidadesAC
 import mx.avantcode.core.designsystem.RadiosAC
 
-/** Contenedor de los formularios de sesión: centrado, con scroll y respetando teclado y bordes. */
+/**
+ * Contenedor de los formularios de sesión: con scroll y respetando teclado y bordes.
+ * Con [panel] (Entrar) arriba va el bloque oscuro de marca, como `AccesoLayout` de la web, y el formulario
+ * se monta sobre él con esquinas superiores redondeadas. Sin panel, solo la marca clara arriba.
+ */
 @Composable
-fun PantallaFormulario(titulo: String, subtitulo: String?, contenido: @Composable ColumnScope.() -> Unit) {
+fun PantallaFormulario(titulo: String, subtitulo: String?, panel: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) {
+    val blanco = Color(ColoresAC.blanco.toInt())
+    val solape = EspaciadoAC.xl.dp
+    // Sobre el panel oscuro, la hora y la batería van en claro; al salir se regresa como estaba.
+    if (panel) {
+        val ventana = LocalActivity.current?.window
+        val vista = LocalView.current
+        DisposableEffect(ventana) {
+            val control = ventana?.let { WindowCompat.getInsetsController(it, vista) }
+            val antes = control?.isAppearanceLightStatusBars
+            control?.isAppearanceLightStatusBars = false
+            onDispose { if (antes != null) control.isAppearanceLightStatusBars = antes }
+        }
+    }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = EspaciadoAC.xl.dp, vertical = EspaciadoAC.xxl.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp)) {
-                Text(MARCA_CONTROL, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(titulo, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                if (subtitulo != null) Text(subtitulo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                contenido()
+        Column(Modifier.imePadding().verticalScroll(rememberScrollState())) {
+            if (panel) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color(ColoresAC.negro2.toInt()), Color(ColoresAC.marco.toInt()))))
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(start = EspaciadoAC.xl.dp, end = EspaciadoAC.xl.dp, top = EspaciadoAC.xl.dp, bottom = EspaciadoAC.xl.dp + solape),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(Modifier.fillMaxWidth().widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp)) {
+                        Marca(claro = true)
+                        Row(
+                            Modifier
+                                .background(blanco.copy(alpha = OpacidadesAC.vidrioOscuro), RoundedCornerShape(RadiosAC.pastilla.dp))
+                                .padding(horizontal = EspaciadoAC.m.dp, vertical = EspaciadoAC.s.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).background(Color(ColoresAC.lima.toInt()), CircleShape))
+                            Spacer(Modifier.width(EspaciadoAC.s.dp))
+                            Text(PANEL_ETIQUETA, style = MaterialTheme.typography.labelMedium, color = blanco)
+                        }
+                        Text(
+                            buildAnnotatedString {
+                                append(PANEL_FRASE)
+                                append("\n")
+                                withStyle(SpanStyle(color = blanco.copy(alpha = OpacidadesAC.textoTenueOscuro))) { append(PANEL_FRASE_TENUE) }
+                            },
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = blanco,
+                        )
+                    }
+                }
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shape = if (panel) RoundedCornerShape(topStart = RadiosAC.grande.dp, topEnd = RadiosAC.grande.dp) else RoundedCornerShape(0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Sube el formulario sobre el panel; el panel ya reservó ese espacio abajo.
+                    .layout { medida, restricciones ->
+                        val colocable = medida.measure(restricciones)
+                        val subida = if (panel) solape.roundToPx() else 0
+                        layout(colocable.width, colocable.height - subida) { colocable.place(0, -subida) }
+                    },
+            ) {
+                Column(
+                    Modifier
+                        .then(if (panel) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                              else Modifier.safeDrawingPadding())
+                        .padding(horizontal = EspaciadoAC.xl.dp, vertical = EspaciadoAC.xxl.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(Modifier.widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp)) {
+                        if (!panel) Marca()
+                        Text(titulo, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                        if (subtitulo != null) Text(subtitulo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        contenido()
+                    }
+                }
             }
         }
     }
@@ -230,7 +320,7 @@ fun MensajeError(texto: String?) {
 @Composable
 fun Cargando() = Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
     Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(MARCA_CONTROL, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Marca(tamano = 40.dp)
         CircularProgressIndicator(Modifier.padding(top = EspaciadoAC.l.dp).size(24.dp), strokeWidth = 2.dp)
     }
 }

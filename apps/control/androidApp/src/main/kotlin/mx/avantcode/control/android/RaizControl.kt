@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -68,13 +69,23 @@ private fun SesionActiva(e: EstadoControl.Activa, alCerrarSesion: () -> Unit, pe
     // Cada apertura del formulario usa un ViewModel nuevo (sin datos de la vez anterior).
     var cambio by rememberSaveable { mutableIntStateOf(0) }
     var cambiando by rememberSaveable { mutableStateOf(false) }
+    // Inicio sale de la composición mientras se cambia la contraseña: así conserva la pestaña (Perfil) al volver.
+    val titular = rememberSaveableStateHolder()
 
     when {
         bloqueada -> BloqueoPantalla(e.perfil.usuario.nombre, alDesbloquear = { bloqueada = false }, alCerrarSesion = alCerrarSesion)
         cambiando -> {
             BackHandler { cambiando = false }
-            ContrasenaPantalla(vm = koinViewModel<ContrasenaViewModel>(key = "cambio-$cambio"), alTerminar = { cambiando = false })
+            ContrasenaPantalla(
+                vm = koinViewModel<ContrasenaViewModel>(key = "cambio-$cambio"),
+                alTerminar = { aviso ->
+                    aviso?.let(perfilVm::mostrarAviso)
+                    cambiando = false
+                },
+            )
         }
-        else -> InicioPantalla(e.perfil, alCambiarContrasena = { cambio++; cambiando = true })
+        else -> titular.SaveableStateProvider("inicio-${e.perfil.usuario.id}") {
+            InicioPantalla(e.perfil, alCambiarContrasena = { cambio++; cambiando = true })
+        }
     }
 }

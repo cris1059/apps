@@ -84,7 +84,7 @@ struct HojaLectorQR: View {
                     .ignoresSafeArea()
                     .safeAreaInset(edge: .bottom) {
                         Text(TextosHoyKt.HOY_INDICACION_LECTOR_QR)
-                            .font(.callout).padding().frame(maxWidth: .infinity).background(.ultraThinMaterial)
+                            .font(.ac(.callout)).padding().frame(maxWidth: .infinity).background(.ultraThinMaterial)
                     }
                 }
             }
