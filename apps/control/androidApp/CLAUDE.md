@@ -19,4 +19,6 @@
 - El selector de fecha sale en el idioma del teléfono (el emulador está en inglés).
 - Jalar para recargar lo pone `InicioPantalla` (dueña del `verticalScroll` de cada pestaña). Un `PullToRefreshBox` dentro de un `verticalScroll` no recibe el gesto: no lo agregues en los `*Contenido`.
 - `FLAG_SECURE` (privacidad en apps recientes) solo se activa en compilaciones no depurables; en `localDebug` las capturas de mobile-mcp funcionan.
+- Sobre un fondo oscuro arriba (panel del inicio de sesión) los íconos de la barra de estado se cambian con `WindowCompat.getInsetsController(...).isAppearanceLightStatusBars = false` en un `DisposableEffect`, y se regresan al salir.
+- Inter / Inter Tight van en `res/font/` y las usa la tipografía de `TemaAC.kt`; no pongas `fontFamily` suelto salvo en la marca (`comun/Marca.kt`).
 - Las horas que ve la persona pasan por `formatoHora(hhmm, DateFormat.is24HourFormat(contexto))`: con 12 h ocupan más ancho, revisa que la fila quepa.

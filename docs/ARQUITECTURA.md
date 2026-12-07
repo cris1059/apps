@@ -22,7 +22,7 @@ avantcode-native/
 │   ├── control/{shared, androidApp, iosApp}   # shared → framework iOS «ControlKit»
 │   └── academy/{shared, androidApp, iosApp}   # shared → framework iOS «AcademyKit»
 ├── backend-changes/   # contratos que las apps piden a cada API
-├── scripts/           # entorno, backend falso, pruebas locales
+├── scripts/           # entorno, backend falso, pruebas locales, generador de íconos
 └── .github/workflows/ # CI (Ubuntu para Android, macOS para iOS)
 ```
 

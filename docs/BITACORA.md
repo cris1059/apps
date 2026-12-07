@@ -252,3 +252,43 @@
 - `:apps:control:androidApp:installLocalDebug` OK; Xcode `BuildProject` (Control con pruebas y Academy) sin errores ni advertencias nuevas.
 - mobile-mcp en el emulador: Hoy, Registros (hoja de corrección), Avisos, Perfil, Atrás → Hoy, jalar para recargar, letra 1.3, kiosco horizontal con scroll y salida por pulsación larga.
 - `FlujoEmpresaDemoUITests` contra el backend real: 3/3 (`** TEST SUCCEEDED **`).
+
+## 2026-12-06 · SP-05 íconos, marca ΛVΛNT y tipografía
+**Hecho**
+- Íconos a partir del logo oficial del sistema interno (`sistemaavantcodev2/frontend/public/icon-512.png`):
+  - Control: propuesta B, fondo oscuro con anillo lima.
+  - Academy: propuesta A, blanco con morado.
+  - Android con adaptive icon; iOS con `AppIcon`.
+  - Generador: `scripts/iconos/generar-iconos.swift`.
+- Marca como `Marca.jsx`: logo + «ΛVΛNTCONTROL» / «ΛVΛNTACADEMY».
+  - Constantes en `core:designsystem/Marca.kt`; componente `Marca` en las dos plataformas y en las dos apps.
+  - Se usa en el inicio de sesión, la carga, Dos pasos, Contraseña, la activación del kiosco, la cortina de privacidad y la pantalla «hola» de Academy.
+- Inicio de sesión de Control con panel oscuro: marca, píldora «Asistencia de tu equipo» y frase «Tu jornada, / en orden.».
+  - Frase de Academy, lista para su inicio de sesión: «Aprende hoy, avanza siempre.».
+  - El usuario confirmó las dos frases.
+- Inter (texto) e Inter Tight (títulos) empaquetadas en las dos apps, con sus licencias OFL en `docs/licencias/`.
+  - Tipografía de Material en `TemaAC.kt`; `Font.ac` en iOS.
+  - Tokens nuevos: `OpacidadesAC.textoTenueOscuro` y `vidrioOscuro`.
+
+**Problemas y solución**
+- Sobre el panel oscuro, la hora y la batería salían oscuras.
+  - Android: íconos claros solo mientras se ve el panel (`DisposableEffect`).
+  - iOS: esquema oscuro en esa pantalla, con el texto de los campos y el teclado fijos en claro.
+- iOS: el fondo del panel dentro del `ScrollView` no llegaba bajo la barra de estado.
+  - Ahora el fondo de la pantalla pinta esa franja.
+  - El degradado pasó a vertical para que no se note la unión.
+- Android ponía un espacio entre «ΛVΛNT» y el producto; la web lo escribe junto. Se quitó.
+- VoiceOver leía «Tu jornada,, en orden.». Ahora la frase lleva una sola etiqueta.
+- `testEmpleadoConCorreccionAprobada` falló una vez: el toque en la pestaña Registros no llegó y la prueba siguió en Hoy. Sola pasó, y la corrida completa siguiente dio 3/3. Queda como intermitente.
+
+**Verificación**
+- `./gradlew testAndroidHostTest` → 107 pruebas, 0 fallos.
+- `:apps:control:androidApp:installLocalDebug` y `:apps:academy:androidApp:assembleLocalDebug` OK.
+- `xcodebuild` de «Control Local» y «Academy Local» → BUILD SUCCEEDED.
+- Emulador y simulador:
+  - Inicio de sesión de Control con el panel.
+  - «Hola» de Academy.
+  - Íconos en la pantalla de inicio.
+  - Texto escrito en el campo de correo (iOS).
+  - Etiquetas y áreas táctiles de 44 pt o más (mobile-mcp).
+- `FlujoEmpresaDemoUITests` contra el backend real → 3/3 (`** TEST SUCCEEDED **`) en la segunda corrida.
