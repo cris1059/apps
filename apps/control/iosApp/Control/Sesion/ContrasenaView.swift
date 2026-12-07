@@ -4,15 +4,16 @@ import ControlKit
 /// Primer acceso (obligatorio, sin «Cancelar») o cambio desde Perfil. Un ViewModel nuevo cada vez.
 struct ContrasenaView: View {
     var alCerrarSesion: (() -> Void)? = nil
-    var alTerminar: (() -> Void)? = nil
+    /// Al guardar recibe el aviso para Perfil; al cancelar, `nil`.
+    var alTerminar: ((String?) -> Void)? = nil
     @StateObject private var p = Pantalla(ControlViewModels.shared.contrasena()) { $0.ui }
     @FocusState private var foco: Int?
 
     var body: some View {
         let ui = p.ui
         PantallaFormulario(
-            titulo: TextosSesionKt.tituloContrasena(primerAcceso: ui.primerAcceso),
-            subtitulo: TextosSesionKt.subtituloContrasena(primerAcceso: ui.primerAcceso)
+            titulo: TextosSesionKt.tituloContrasena(primerAcceso: ui.primerAcceso, pideActual: ui.pideActual),
+            subtitulo: TextosSesionKt.subtituloContrasena(primerAcceso: ui.primerAcceso, pideActual: ui.pideActual)
         ) {
             if ui.pideActual {
                 Campo(etiqueta: TextosSesionKt.ETIQUETA_CONTRASENA_ACTUAL, valor: ui.actual, alCambiar: p.vm.cambiarActual(v:),
@@ -31,9 +32,9 @@ struct ContrasenaView: View {
             if ui.primerAcceso {
                 if let alCerrarSesion { BotonTexto(texto: TextosSesionKt.BOTON_SALIR, alPulsar: alCerrarSesion) }
             } else if let alTerminar {
-                BotonTexto(texto: TextosSesionKt.BOTON_CANCELAR, alPulsar: alTerminar)
+                BotonTexto(texto: TextosSesionKt.BOTON_CANCELAR, alPulsar: { alTerminar(nil) })
             }
         }
-        .onChange(of: ui.guardada) { _, guardada in if guardada { alTerminar?() } }
+        .onChange(of: ui.guardada) { _, guardada in if guardada { alTerminar?(ui.aviso) } }
     }
 }

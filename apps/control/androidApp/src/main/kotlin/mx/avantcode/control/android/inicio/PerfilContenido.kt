@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,7 +32,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.avantcode.control.android.comun.MensajeError
 import mx.avantcode.control.android.comun.Titulo
 import mx.avantcode.control.android.BuildConfig
+import mx.avantcode.control.android.jornada.Aviso
 import mx.avantcode.control.android.seguridad.Biometria
+import mx.avantcode.control.jornada.TextoConTono
+import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.sesion.AYUDA_BIOMETRIA
 import mx.avantcode.control.sesion.BOTON_CERRAR_SESION
 import mx.avantcode.control.sesion.ETIQUETA_BIOMETRIA
@@ -56,12 +60,16 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun PerfilContenido(perfil: Perfil, alCambiarContrasena: () -> Unit, vm: PerfilViewModel = koinViewModel()) {
     val biometria by vm.biometriaActiva.collectAsStateWithLifecycle()
+    val aviso by vm.aviso.collectAsStateWithLifecycle()
+    // Al salir de Perfil (otra pestaña o al abrir el formulario) el aviso ya se vio.
+    DisposableEffect(Unit) { onDispose { vm.descartarAviso() } }
     val actividad = LocalContext.current as FragmentActivity
     val u = perfil.usuario
     var pin by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     Titulo(TITULO_PERFIL)
+    aviso?.let { Aviso(TextoConTono(it, Tono.OK)) }
     Tarjeta {
         Dato(ETIQUETA_NOMBRE, u.nombre)
         u.correo?.let { Dato(ETIQUETA_CORREO, it) }

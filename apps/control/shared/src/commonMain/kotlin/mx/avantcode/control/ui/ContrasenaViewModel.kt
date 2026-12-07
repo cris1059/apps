@@ -10,6 +10,8 @@ import kotlinx.coroutines.launch
 import mx.avantcode.control.sesion.EstadoControl
 import mx.avantcode.control.sesion.ReglasContrasena
 import mx.avantcode.control.sesion.SesionControl
+import mx.avantcode.control.sesion.TEXTO_CONTRASENA_CAMBIADA
+import mx.avantcode.control.sesion.TEXTO_CONTRASENA_CREADA
 import mx.avantcode.control.sesion.mensajeDe
 
 data class ContrasenaUi(
@@ -27,6 +29,14 @@ data class ContrasenaUi(
     val guardada: Boolean = false,
 ) {
     val noCoinciden: Boolean get() = confirmar.isNotEmpty() && confirmar != nueva
+
+    /** Aviso para Perfil tras guardar desde ahí; en el primer acceso no hay (se entra directo). */
+    val aviso: String?
+        get() = when {
+            !guardada || primerAcceso -> null
+            pideActual -> TEXTO_CONTRASENA_CAMBIADA
+            else -> TEXTO_CONTRASENA_CREADA
+        }
     val puedeEnviar: Boolean
         get() = !enviando && nueva.isNotEmpty() && problema == null && nueva == confirmar && (!pideActual || actual.isNotEmpty())
 }

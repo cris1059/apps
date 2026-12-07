@@ -46,11 +46,19 @@ const val BOTON_USAR_APP = "Usar el código de la app"
 const val BOTON_VERIFICAR = "Verificar"
 const val BOTON_VOLVER = "Volver"
 
-// Contraseña (primer acceso o cambio)
-fun tituloContrasena(primerAcceso: Boolean) = if (primerAcceso) "Crea tu contraseña" else "Cambiar contraseña"
-fun subtituloContrasena(primerAcceso: Boolean) =
-    if (primerAcceso) "Entraste con una contraseña temporal. Crea la tuya para continuar."
-    else "Se cerrará tu sesión en los demás equipos."
+// Contraseña: primer acceso, cambio desde Perfil o crearla si solo entra desde Mi AvantCode (`pideActual` = ya tiene una).
+fun tituloContrasena(primerAcceso: Boolean, pideActual: Boolean) = when {
+    primerAcceso -> "Crea tu contraseña"
+    pideActual -> "Cambiar contraseña"
+    else -> "Crear contraseña"
+}
+
+/** Como `MiCuenta.jsx`: quien entra desde Mi AvantCode no necesita otra contraseña, pero puede crearla. */
+fun subtituloContrasena(primerAcceso: Boolean, pideActual: Boolean) = when {
+    primerAcceso -> "Entraste con una contraseña temporal. Crea la tuya para continuar."
+    pideActual -> "Al cambiarla se cierran tus sesiones en otros dispositivos."
+    else -> "Entras desde Mi AvantCode, así que no necesitas otra contraseña. Si quieres entrar también directo a Control con tu correo, crea una aquí."
+}
 const val ETIQUETA_CONTRASENA_ACTUAL = "Contraseña actual"
 const val ETIQUETA_CONTRASENA_NUEVA = "Nueva contraseña"
 const val ETIQUETA_CONTRASENA_CONFIRMAR = "Confirma la contraseña"

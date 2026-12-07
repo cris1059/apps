@@ -51,7 +51,7 @@ fun textoPinListo(numeroEmpleado: String): String =
     if (numeroEmpleado.isEmpty()) "Listo. Tu PIN nuevo ya funciona en el kiosco."
     else "Listo. En el kiosco escribe tu número de empleado ($numeroEmpleado) y tu PIN nuevo."
 
-// Contraseña cambiada (mensaje de la web, para la pantalla de contraseña)
+// Contraseña guardada desde Perfil (mismo mensaje que la web); se muestra en Perfil al volver
 const val TEXTO_CONTRASENA_CAMBIADA = "Listo: tu contraseña cambió. Se cerraron tus sesiones en otros dispositivos."
 const val TEXTO_CONTRASENA_CREADA = "Listo: ya puedes entrar también con tu correo y esta contraseña."
 
