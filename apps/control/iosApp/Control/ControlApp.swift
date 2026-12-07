@@ -28,7 +28,7 @@ private struct CortinaView: View {
     var body: some View {
         ZStack {
             Color.acFondo.ignoresSafeArea()
-            Text(TextosSesionKt.MARCA_CONTROL).font(.title2.bold()).foregroundStyle(Color.acTexto)
+            Marca()
         }
         .accessibilityHidden(true)
     }
@@ -39,6 +39,7 @@ struct ControlApp: App {
     @Environment(\.scenePhase) private var fase
 
     init() {
+        AparienciaBarras.configurar()
         let info = Bundle.main.infoDictionary
         ControlKoin_iosKt.iniciarControlIos(
             ambiente: info?["AMBIENTE"] as? String ?? "PROD",
@@ -49,6 +50,7 @@ struct ControlApp: App {
     var body: some Scene {
         WindowGroup {
             RaizControl()
+                .font(.ac(.body))
                 .tint(.acTexto)
                 // Solo al pasar a segundo plano (antes de la captura de apps recientes): en `.inactive` taparía
                 // los avisos del sistema (Face ID, «¿Guardar contraseña?») y estorbaría a las pruebas de interfaz.

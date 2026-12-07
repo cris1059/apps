@@ -7,6 +7,12 @@ package mx.avantcode.control.sesion
 
 const val MARCA_CONTROL = "AvantCode Control"
 
+// Marca visible (con el prefijo de `MarcaAC`) y panel oscuro de Entrar. MARCA_CONTROL es lo que lee el lector de pantalla.
+const val MARCA_PRODUCTO = "CONTROL"
+const val PANEL_ETIQUETA = "Asistencia de tu equipo"
+const val PANEL_FRASE = "Tu jornada,"
+const val PANEL_FRASE_TENUE = "en orden."
+
 // Entrar
 const val TITULO_ENTRAR = "Inicia sesión"
 const val SUBTITULO_ENTRAR = "Con el correo y la contraseña que te dio tu empresa."

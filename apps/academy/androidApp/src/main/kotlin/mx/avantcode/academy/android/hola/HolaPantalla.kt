@@ -23,25 +23,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.avantcode.academy.hola.HolaUiState
+import mx.avantcode.academy.android.tema.Marca
 import mx.avantcode.academy.hola.HolaViewModel
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 
 @Composable
-fun HolaPantalla(nombreApp: String, viewModel: HolaViewModel) {
+fun HolaPantalla(viewModel: HolaViewModel) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
-    HolaContenido(nombreApp, estado, alReintentar = viewModel::consultar)
+    HolaContenido(estado, alReintentar = viewModel::consultar)
 }
 
 @Composable
-private fun HolaContenido(nombreApp: String, estado: HolaUiState, alReintentar: () -> Unit) {
+private fun HolaContenido(estado: HolaUiState, alReintentar: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
@@ -51,7 +50,7 @@ private fun HolaContenido(nombreApp: String, estado: HolaUiState, alReintentar: 
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp)) {
-            Text(nombreApp, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Marca(tamano = 40.dp)
             Text("Ambiente: ${estado.ambiente}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.size(EspaciadoAC.s.dp))
             Surface(shape = RoundedCornerShape(RadiosAC.grande.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {

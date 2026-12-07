@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             TemaAC {
-                HolaPantalla(nombreApp = "AvantCode Academy", viewModel = koinViewModel())
+                HolaPantalla(viewModel = koinViewModel())
             }
         }
     }

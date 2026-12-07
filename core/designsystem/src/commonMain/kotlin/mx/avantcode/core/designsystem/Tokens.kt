@@ -38,6 +38,8 @@ object OpacidadesAC {
     const val superficieTenue = 0.05f // sobre `texto`: campo o tarjeta tenue (kiosco)
     const val botonTenue = 0.06f      // sobre `texto`: botón secundario tenue (kiosco)
     const val deshabilitado = 0.4f    // control deshabilitado (botón principal, marcar)
+    const val textoTenueOscuro = 0.45f // sobre `blanco`: segunda parte de la frase del panel oscuro (web `text-white/45`)
+    const val vidrioOscuro = 0.10f    // sobre `blanco`: píldora de vidrio en el panel oscuro (web `bg-white/5`–`/10`)
 }
 
 /** Espaciado en dp / pt (escala de 4). */

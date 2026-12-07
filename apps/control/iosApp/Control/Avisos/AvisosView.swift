@@ -17,9 +17,9 @@ struct AvisosView: View {
                     if avisos.isEmpty {
                         Tarjeta {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(TextosAvisosKt.AVISOS_VACIO_TITULO).fontWeight(.semibold)
+                                Text(TextosAvisosKt.AVISOS_VACIO_TITULO).font(.ac(.body, .semibold))
                                 Text(TextosAvisosKt.AVISOS_VACIO_TEXTO)
-                                    .font(.footnote).foregroundStyle(Color.acTexto3)
+                                    .font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
                             }
                             .padding(.vertical, Espacio.m)
                         }
@@ -39,16 +39,16 @@ struct AvisosView: View {
                 }
 
                 if ui.esAdministrador, let pref = ui.preferencias {
-                    Text(TextosAvisosKt.AVISOS_AUTOMATICOS_TITULO).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(TextosAvisosKt.AVISOS_AUTOMATICOS_TITULO).font(.ac(.headline, .semibold)).accessibilityAddTraits(.isHeader)
                     Text(pref.canales.correo ? TextosAvisosKt.AVISOS_CANALES_CON_CORREO : TextosAvisosKt.AVISOS_CANALES_SIN_CORREO)
-                        .font(.footnote).foregroundStyle(Color.acTexto3)
+                        .font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
                     Tarjeta {
                         ForEach(Array(pref.tipos.enumerated()), id: \.offset) { i, t in
                             if i > 0 { Divider() }
                             Toggle(isOn: Binding(get: { t.activo }, set: { p.vm.cambiarPreferencia(tipo: t.id, activo: $0) })) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(t.titulo)
-                                    Text(t.cuando).font(.footnote).foregroundStyle(Color.acTexto3)
+                                    Text(t.cuando).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
                                 }
                             }
                             .tint(Color.acNegro)
@@ -91,16 +91,16 @@ private struct FilaAviso: View {
                 Circle().fill(a.leido ? Color.clear : Color.acNegro).frame(width: 8, height: 8).padding(.top, 7)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(a.titulo).fontWeight(a.leido ? .regular : .bold)
+                        Text(a.titulo).font(.ac(.body, a.leido ? .regular : .bold))
                         Spacer()
                         if a.porCorreo {
                             Image(systemName: "envelope")
-                                .font(.footnote).foregroundStyle(Color.acTexto3)
+                                .font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
                                 .accessibilityLabel(TextosAvisosKt.AVISO_POR_CORREO)
                         }
-                        Text(cuando).font(.footnote).foregroundStyle(Color.acTexto3)
+                        Text(cuando).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
                     }
-                    Text(a.texto).font(.callout).foregroundStyle(Color.acTexto3).multilineTextAlignment(.leading)
+                    Text(a.texto).font(.ac(.callout)).foregroundStyle(Color.acTexto3).multilineTextAlignment(.leading)
                 }
             }
             .padding(.vertical, Espacio.m)

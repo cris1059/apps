@@ -37,7 +37,7 @@ struct PerfilView: View {
                         Toggle(isOn: Binding(get: { p.ui.boolValue }, set: cambiar)) {
                             VStack(alignment: .leading) {
                                 Text(TextosPerfilKt.ETIQUETA_BIOMETRIA)
-                                Text(TextosPerfilKt.AYUDA_BIOMETRIA).font(.footnote).foregroundStyle(Color.acTexto3)
+                                Text(TextosPerfilKt.AYUDA_BIOMETRIA).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
                             }
                         }
                         .tint(Color.acNegro)
@@ -45,7 +45,7 @@ struct PerfilView: View {
                         .frame(minHeight: 44)
                     } else {
                         Text(TextosPerfilKt.TEXTO_SIN_BIOMETRIA)
-                            .font(.footnote).foregroundStyle(Color.acTexto3).padding(.vertical, Espacio.s)
+                            .font(.ac(.footnote)).foregroundStyle(Color.acTexto3).padding(.vertical, Espacio.s)
                     }
                 }
                 MensajeError(texto: error)
@@ -54,7 +54,7 @@ struct PerfilView: View {
                 }
                 .foregroundStyle(Color.acTexto)
                 .overlay(Capsule().stroke(Color.acBorde))
-                Text("Versión \(version)").font(.footnote).foregroundStyle(Color.acTexto3)
+                Text("Versión \(version)").font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
             }
             .padding(Espacio.xl)
         }

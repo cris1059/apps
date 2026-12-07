@@ -2,26 +2,97 @@ import SwiftUI
 import ControlKit
 
 /// Contenedor de los formularios de sesión (igual que `PantallaFormulario` de Android).
+/// Con `panel` arriba va el bloque oscuro de la marca (inicio de sesión) y el formulario monta sobre él.
 struct PantallaFormulario<Contenido: View>: View {
     let titulo: String
     var subtitulo: String? = nil
+    var panel = false
     @ViewBuilder let contenido: () -> Contenido
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Espacio.l) {
-                Text(TextosSesionKt.MARCA_CONTROL).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
-                Text(titulo).font(.largeTitle.bold()).foregroundStyle(Color.acTexto).accessibilityAddTraits(.isHeader)
-                if let subtitulo { Text(subtitulo).foregroundStyle(Color.acTexto3) }
-                contenido()
+            if panel {
+                VStack(spacing: 0) {
+                    PanelMarca()
+                    formulario
+                        .background(
+                            UnevenRoundedRectangle(topLeadingRadius: Radio.grande, topTrailingRadius: Radio.grande)
+                                .fill(Color.acFondo)
+                                .ignoresSafeArea(edges: .bottom)
+                        )
+                        // Monta un poco sobre el panel.
+                        .padding(.top, -Radio.grande)
+                }
+            } else {
+                formulario
             }
-            .frame(maxWidth: 440, alignment: .leading)
-            .padding(.horizontal, Espacio.xl)
-            .padding(.vertical, Espacio.xl)
-            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.acFondo.ignoresSafeArea())
+        .background {
+            // Con panel, la franja de la barra de estado toma el tono de arriba del panel y el rebote de abajo el
+            // fondo del formulario.
+            if panel {
+                VStack(spacing: 0) { Color.acNegro2; Color.acFondo }.ignoresSafeArea()
+            } else {
+                Color.acFondo.ignoresSafeArea()
+            }
+        }
+        // Sobre el panel oscuro la hora y la batería van en claro. Los colores de la pantalla son tokens fijos y el
+        // teclado se fija en claro (`AparienciaBarras`), así que el formulario no cambia.
+        .preferredColorScheme(panel ? .dark : nil)
+    }
+
+    private var formulario: some View {
+        VStack(alignment: .leading, spacing: Espacio.l) {
+            if !panel { Marca() }
+            Text(titulo).font(.ac(.largeTitle, .bold)).foregroundStyle(Color.acTexto).accessibilityAddTraits(.isHeader)
+            if let subtitulo { Text(subtitulo).foregroundStyle(Color.acTexto3) }
+            contenido()
+        }
+        .frame(maxWidth: 440, alignment: .leading)
+        .padding(.horizontal, Espacio.xl)
+        .padding(.top, Espacio.xl)
+        .padding(.bottom, Espacio.xl)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Bloque oscuro del inicio de sesión (como `AccesoLayout.jsx`): marca clara, píldora y la frase grande.
+/// El fondo llega hasta arriba de la pantalla; el contenido respeta la isla.
+private struct PanelMarca: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var tamanoFrase: CGFloat = 36
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Espacio.l) {
+            Marca(claro: true)
+            HStack(spacing: Espacio.s) {
+                Circle().fill(Color.acLima).frame(width: 8, height: 8)
+                Text(TextosSesionKt.PANEL_ETIQUETA).font(.ac(.caption, .medium)).foregroundStyle(Color.acBlanco)
+            }
+            .padding(.horizontal, Espacio.m)
+            .padding(.vertical, Espacio.xs + 2)
+            .background(Capsule().fill(Color.acBlanco.opacity(Opacidad.vidrioOscuro)))
+            .overlay(Capsule().stroke(Color.acBlanco.opacity(Opacidad.botonTenue)))
+            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(TextosSesionKt.PANEL_FRASE).foregroundStyle(Color.acBlanco)
+                Text(TextosSesionKt.PANEL_FRASE_TENUE).foregroundStyle(Color.acBlanco.opacity(Opacidad.textoTenueOscuro))
+            }
+            .font(.ac(tamano: tamanoFrase, .semibold, titulo: true))
+            .tracking(-tamanoFrase * 0.03)
+            // Una sola lectura: con `.combine` el lector decía «Tu jornada,, en orden.».
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(TextosSesionKt.PANEL_FRASE) \(TextosSesionKt.PANEL_FRASE_TENUE)")
+        }
+        .frame(maxWidth: 440, alignment: .leading)
+        .padding(.horizontal, Espacio.xl)
+        .padding(.top, Espacio.l)
+        .padding(.bottom, Espacio.xl + Radio.grande)
+        .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(colors: [Color.acNegro2, Color.acMarco], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .top)
+        )
     }
 }
 
@@ -58,7 +129,7 @@ struct Campo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Espacio.xs) {
             // El lector de pantalla ya lee la etiqueta en el campo: aquí se oculta para no repetirla.
-            Text(etiqueta).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto).accessibilityHidden(true)
+            Text(etiqueta).font(.ac(.subheadline, .medium)).foregroundStyle(Color.acTexto).accessibilityHidden(true)
             HStack(spacing: Espacio.xs) {
                 Group {
                     if secreto && !visible {
@@ -68,6 +139,7 @@ struct Campo: View {
                             .autocorrectionDisabled()
                     }
                 }
+                .foregroundStyle(Color.acTexto)
                 .keyboardType(teclado)
                 .textInputAutocapitalization(mayusculas ? .characters : .never)
                 .textContentType(contenido)
@@ -94,7 +166,7 @@ struct Campo: View {
             .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.medio))
             .overlay(RoundedRectangle(cornerRadius: Radio.medio).stroke(esError ? Color.acError : Color.acBorde))
             if let ayuda {
-                Text(ayuda).font(.footnote).foregroundStyle(esError ? Color.acErrorTexto : Color.acTexto3)
+                Text(ayuda).font(.ac(.footnote)).foregroundStyle(esError ? Color.acErrorTexto : Color.acTexto3)
             }
         }
         .onAppear { texto = valor; pendientes = [] }
@@ -133,7 +205,7 @@ struct BotonPrincipal: View {
     var body: some View {
         Button(action: alPulsar) {
             HStack {
-                if cargando { ProgressView().tint(Color.acBlanco) } else { Text(texto).fontWeight(.semibold) }
+                if cargando { ProgressView().tint(Color.acBlanco) } else { Text(texto).font(.ac(.body, .semibold)) }
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
@@ -177,7 +249,7 @@ struct MensajeError: View {
     var body: some View {
         if let texto {
             Text(texto)
-                .font(.callout)
+                .font(.ac(.callout))
                 .foregroundStyle(Color.acErrorTexto)
                 .padding(Espacio.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -191,7 +263,7 @@ struct MensajeError: View {
 struct Cargando: View {
     var body: some View {
         VStack(spacing: Espacio.l) {
-            Text(TextosSesionKt.MARCA_CONTROL).font(.title2.bold())
+            Marca()
             ProgressView()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -215,7 +287,7 @@ struct Dato: View {
     let valor: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(etiqueta).font(.footnote.weight(.medium)).foregroundStyle(Color.acTexto3)
+            Text(etiqueta).font(.ac(.footnote, .medium)).foregroundStyle(Color.acTexto3)
             Text(valor).foregroundStyle(Color.acTexto)
         }
         .padding(.vertical, Espacio.s)

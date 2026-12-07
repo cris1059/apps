@@ -77,7 +77,7 @@ struct HoyView: View {
                 VStack(spacing: Espacio.s) {
                     // Formato del sistema (12 o 24 h); la letra crece con el tamaño de texto.
                     Text(TextosJornadaKt.formatoHora(hhmm: ui.horaServidor(ahoraMs: ahora), de24: usa24Horas))
-                        .font(.system(size: tamanoReloj, weight: .bold).monospacedDigit())
+                        .font(.ac(tamano: tamanoReloj, .bold, titulo: true).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     if let e = ui.estado(ahoraMs: ahora, de24: usa24Horas) { Etiqueta(t: e) }
@@ -94,8 +94,8 @@ struct HoyView: View {
             if !d.aceptoUbicacion {
                 Tarjeta {
                     VStack(alignment: .leading, spacing: Espacio.s) {
-                        Text(TextosJornadaKt.TITULO_AVISO_UBICACION).fontWeight(.semibold)
-                        Text(TextosJornadaKt.TEXTO_AVISO_UBICACION).font(.callout).foregroundStyle(Color.acTexto3)
+                        Text(TextosJornadaKt.TITULO_AVISO_UBICACION).font(.ac(.body, .semibold))
+                        Text(TextosJornadaKt.TEXTO_AVISO_UBICACION).font(.ac(.callout)).foregroundStyle(Color.acTexto3)
                         BotonTexto(texto: TextosHoyKt.HOY_BOTON_AVISO_PRIVACIDAD) { abrir(URL(string: TextosJornadaKt.URL_AVISO_PRIVACIDAD)!) }
                         BotonPrincipal(texto: TextosHoyKt.HOY_BOTON_ACEPTO_AVISO, cargando: ui.aceptandoAviso, alPulsar: p.vm.aceptarAvisoUbicacion)
                     }
@@ -146,7 +146,7 @@ struct HoyView: View {
                 }
             }
 
-            Text(TextosHoyKt.HOY_TITULO_REGISTROS).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(TextosHoyKt.HOY_TITULO_REGISTROS).font(.ac(.headline, .semibold)).accessibilityAddTraits(.isHeader)
             // Lo más reciente arriba, como la web.
             let registros = ui.registrosRecientesPrimero
             if registros.isEmpty {
@@ -159,7 +159,7 @@ struct HoyView: View {
                     }
                 }
             }
-            Text(TextosHoyKt.HOY_NOTA_REGISTROS).font(.footnote).foregroundStyle(Color.acTexto3)
+            Text(TextosHoyKt.HOY_NOTA_REGISTROS).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
         }
     }
 
@@ -190,7 +190,7 @@ private struct BotonMarcar: View {
             HStack(spacing: Espacio.s) {
                 if cargando { ProgressView().tint(principal ? Color.acBlanco : Color.acTexto) }
                 else if let icono { Image(systemName: icono) }
-                Text(texto).fontWeight(.semibold)
+                Text(texto).font(.ac(.body, .semibold))
             }
             .frame(maxWidth: .infinity, minHeight: 56)
         }
