@@ -27,4 +27,20 @@ class TextosRegistrosTest {
         assertEquals("09:10 · 1 h", textoJornada(sinSalida))
         assertEquals(Tono.AVISO, etiquetasJornada(sinSalida).single().tono)
     }
+
+    @Test
+    fun correccionSoloDentroDe31Dias() {
+        val ahora = 1_796_515_200_000L // 2026-12-06T00:00:00Z
+        fun con(hora: String, metodo: String = "app") = Marcaje(1, TipoMarcaje.ENTRADA, hora, "09:00", "2026-11-01", "validado", metodo)
+        assertEquals(true, esCorregible(con("2026-11-10T15:00:00.000Z"), ahora))
+        assertEquals(false, esCorregible(con("2026-10-30T15:00:00.000Z"), ahora))
+        assertEquals(false, esCorregible(con("2026-12-05T15:00:00.000Z", "correccion"), ahora))
+    }
+
+    @Test
+    fun horasEnFormatoDelSistema() {
+        val j = JornadaDia("2026-12-05", resumen = Resumen(salida = "s", minutosTrabajados = 480), marcajes = listOf(m(1, TipoMarcaje.ENTRADA, "09:00"), m(2, TipoMarcaje.SALIDA, "17:30")))
+        assertEquals("9:00 a. m. a 5:30 p. m. · 8 h", textoJornada(j, de24 = false))
+        assertEquals("Corregir salida de las 5:30 p. m.", etiquetaCorregir(j.marcajes[1], de24 = false))
+    }
 }

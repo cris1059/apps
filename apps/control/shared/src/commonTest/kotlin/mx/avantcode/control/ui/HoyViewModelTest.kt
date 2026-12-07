@@ -259,4 +259,76 @@ class HoyViewModelTest {
         assertIs<EstadoControl.SinSesion>(a.sesion.estado.value)
         assertEquals("Tu sesión venció.", a.vm.ui.value.errorCarga)
     }
+
+    @Test
+    fun qrOEnlaceSinAceptarElAvisoNoMarcan() = runTest {
+        var acepto = false
+        val s = Servidor(
+            mutableMapOf(
+                "jornada/hoy" to { json(hoy(acepto = acepto)) },
+                "jornada/aviso-ubicacion" to { acepto = true; json("""{"ok":true}""") },
+                "jornada/marcar" to { json(marcado, HttpStatusCode.Created) },
+            ),
+        )
+        val a = armar(s)
+        a.vm.alLeerQR(clave)
+        assertNull(a.vm.ui.value.qr)
+        assertEquals(Tono.INFO, a.vm.ui.value.aviso?.tono)
+        assertTrue(s.cuerpos("jornada/marcar").isEmpty())
+
+        a.buzon.recibir("https://control.avantcode.mx/panel/marcar?k=$clave")
+        a.vm.usarEnlace()
+        assertEquals(clave, a.vm.enlacePendiente.value, "el enlace sigue pendiente hasta aceptar el aviso")
+        assertTrue(s.cuerpos("jornada/marcar").isEmpty())
+
+        a.vm.aceptarAvisoUbicacion()
+        a.vm.usarEnlace()
+        assertNull(a.vm.enlacePendiente.value)
+        assertTrue(s.cuerpos("jornada/marcar").single().contains("\"qr\":\"$clave\""))
+    }
+
+    @Test
+    fun permisoNegadoEsUnEstadoExplicito() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy()) }))
+        val a = armar(s)
+        a.vm.permisoUbicacionNegado()
+        assertTrue(a.vm.ui.value.permisoNegado)
+        assertEquals(Tono.ERROR, a.vm.ui.value.aviso?.tono)
+        a.vm.mostrarError("Otro error")
+        assertFalse(a.vm.ui.value.permisoNegado)
+        a.vm.permisoUbicacionNegado()
+        a.vm.descartarAviso()
+        assertFalse(a.vm.ui.value.permisoNegado)
+    }
+
+    @Test
+    fun recargarTerminaYUnFalloConDatosSeMuestra() = runTest {
+        var falla = false
+        val s = Servidor(
+            mutableMapOf("jornada/hoy" to { if (falla) falla(HttpStatusCode.InternalServerError, "ERROR", "Algo falló.") else json(hoy()) }),
+        )
+        val a = armar(s)
+        a.vm.recargar()
+        assertFalse(a.vm.ui.value.recargando)
+        assertNull(a.vm.ui.value.errorRecarga)
+
+        falla = true
+        a.vm.recargar()
+        assertFalse(a.vm.ui.value.recargando)
+        assertEquals("Algo falló.", a.vm.ui.value.errorRecarga)
+        assertEquals("Matriz", a.vm.ui.value.datos?.lugar?.nombre, "los datos siguen en pantalla")
+
+        falla = false
+        a.vm.recargar()
+        assertNull(a.vm.ui.value.errorRecarga, "se limpia al recargar bien")
+    }
+
+    @Test
+    fun registrosDelDiaConLoMasRecienteArriba() = runTest {
+        val m1 = marcado.substringAfter("\"marcaje\":").substringBefore("},") + "}"
+        val m2 = m1.replace("\"id\":9", "\"id\":10").replace("\"hora_local\":\"09:00\"", "\"hora_local\":\"13:00\"").replace("\"tipo\":\"entrada\"", "\"tipo\":\"salida\"")
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy().replace("\"marcajes\":[]", "\"marcajes\":[$m1,$m2]")) }))
+        val a = armar(s)
+        assertEquals(listOf("13:00", "09:00"), a.vm.ui.value.registrosRecientesPrimero.map { it.horaLocal })
+    }
 }

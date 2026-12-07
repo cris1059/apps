@@ -28,6 +28,20 @@ final class FlujoEmpresaDemoUITests: XCTestCase {
         s.tap()
         s.typeText(contrasena)
         app.buttons["Entrar"].tap()
+        descartarGuardarContrasena(app)
+    }
+
+    /// iOS ofrece «¿Guardar contraseña?» al entrar (los campos declaran usuario y contraseña).
+    /// Si aparece, tapa la pestaña que la prueba quiere tocar: se descarta.
+    private func descartarGuardarContrasena(_ app: XCUIApplication) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for fuente in [app, springboard] {
+            let ahoraNo = fuente.buttons["Ahora no"]
+            if ahoraNo.waitForExistence(timeout: 3) {
+                ahoraNo.tap()
+                return
+            }
+        }
     }
 
     func testEmpleadoConCorreccionAprobada() {

@@ -36,6 +36,7 @@ Entrega una tabla breve por plataforma: **problema · archivo:línea · severida
 
 ## 4. Aplicar y verificar
 1. Primero los cambios en el compartido, si los hay; luego Android y luego iOS.
+   - **Varias pantallas a la vez:** aplica todas primero (los subagentes que editan en paralelo no compilan) y luego haz **una sola** ronda de compilación y pruebas. Compilar tras cada cambio cuesta demasiado tiempo.
 2. **iOS:** compila con el MCP de `xcode` (`BuildProject`) y corrige errores y advertencias nuevos. Si hay `#Preview`, renderízalo.
 3. **Validación en equipo**, una sola vez al final de la pantalla (no tras cada ajuste menor):
    - `mobile_list_available_devices` → simulador iOS y emulador Android.

@@ -231,3 +231,24 @@
 - `BuildProject` (MCP de xcode), «Control Local» y «Academy Local» → sin errores ni advertencias.
 - `xcodegen` en Academy.
 - `FlujoEmpresaDemoUITests` contra el backend real → 3/3, incluido `testModoKiosco`.
+
+## 2026-12-06 · SP-05 auditoría de diseño y accesibilidad de todas las pantallas
+**Hecho**
+- `/auditar-pantalla` en Entrar · Dos pasos · Contraseña, Hoy, Registros, Avisos e Inicio, Perfil · PIN · Bloqueo y Kiosco · Actualizar (diagnóstico y aplicación con subagentes Sonnet en paralelo; el principal hizo la base común y la integración).
+- Base común: `Titulo` (encabezado), `BotonReintentar` (44 pt / 48 dp), fila `Registro` que se lee de una vez, `formatoHora` (12/24 h del sistema), distancia «a N m», `TextosComunes.kt`, token `OpacidadesAC.deshabilitado`.
+- Textos de todas las pantallas en `shared` (`TextosSesion`, `TextosHoy`, `TextosRegistros`, `TextosAvisos`, `TextosPerfil`, `TextosKiosco`).
+- Decisiones aplicadas: jalar para recargar en las dos plataformas con error visible sobre los datos; Atrás vuelve a Hoy; privacidad en apps recientes; distancia y más reciente arriba; lápiz oculto en marcajes de más de 31 días; hora del sistema; ícono QR propio; rol en Perfil; «Primero crea una contraseña»; QR caducado sin red se oculta; inactividad doble con lector de pantalla; kiosco exento de versión mínima; `TextFieldState` para el motivo.
+- Altas corregidas: scroll compartido entre pestañas, interruptores sin nombre, hora 9:00 que no se enviaba, hoja que se cerraba a medio envío, kiosco ancho sin scroll, carrera `entrar()`/inactividad.
+
+**Problemas y solución**
+- Con la hora en 12 h y el lápiz, la fila de marcaje partía el lugar palabra por palabra: el estado pasó debajo.
+- `PullToRefreshBox` dentro del `verticalScroll` de `InicioPantalla` no recibe el gesto: lo pone `InicioPantalla` por pestaña, con indicador solo para el gesto.
+- La cortina de privacidad de iOS en `.inactive` tapaba «¿Guardar contraseña?» y Face ID; las pruebas de interfaz tardaban 3-4 veces más y fallaron 2. Ahora solo en `.background`.
+- `FLAG_SECURE` ponía en negro las capturas de verificación: solo en compilaciones no depurables.
+- `LectorQR.swift` no importaba `ControlKit`.
+
+**Verificación**
+- `./gradlew testAndroidHostTest` → 107 pruebas, 0 fallos. `iosSimulatorArm64Test` en verde.
+- `:apps:control:androidApp:installLocalDebug` OK; Xcode `BuildProject` (Control con pruebas y Academy) sin errores ni advertencias nuevas.
+- mobile-mcp en el emulador: Hoy, Registros (hoja de corrección), Avisos, Perfil, Atrás → Hoy, jalar para recargar, letra 1.3, kiosco horizontal con scroll y salida por pulsación larga.
+- `FlujoEmpresaDemoUITests` contra el backend real: 3/3 (`** TEST SUCCEEDED **`).

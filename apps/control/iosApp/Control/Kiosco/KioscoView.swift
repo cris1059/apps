@@ -18,15 +18,15 @@ private struct ActivarKiosco: View {
     var body: some View {
         let ui = p.ui
         PantallaFormulario(
-            titulo: "Activar este kiosco",
-            subtitulo: "Escribe el código que te dio quien administra AvantCode Control en «Kioscos y dispositivos». Vale 24 horas y una sola vez."
+            titulo: TextosKioscoKt.KIOSCO_TITULO_ACTIVAR,
+            subtitulo: TextosKioscoKt.KIOSCO_SUBTITULO_ACTIVAR
         ) {
             if let m = ui.mensaje { AvisoTono(t: m) }
-            Campo(etiqueta: "Código de activación", valor: ui.codigo, alCambiar: p.vm.cambiarCodigo(v:),
+            Campo(etiqueta: TextosKioscoKt.KIOSCO_ETIQUETA_CODIGO, valor: ui.codigo, alCambiar: p.vm.cambiarCodigo(v:),
                   teclado: .asciiCapable, alEnviar: p.vm.activar)
-            BotonPrincipal(texto: "Activar", habilitado: ui.puedeActivar, cargando: ui.activando, alPulsar: p.vm.activar)
-            BotonTexto(texto: "Volver a iniciar sesión", alPulsar: p.vm.cancelarActivacion)
-            Text("En modo kiosco este equipo queda en la sucursal: cada persona marca con su número de empleado y su PIN, o escanea el QR con su celular.")
+            BotonPrincipal(texto: TextosKioscoKt.KIOSCO_BOTON_ACTIVAR, habilitado: ui.puedeActivar, cargando: ui.activando, alPulsar: p.vm.activar)
+            BotonTexto(texto: TextosKioscoKt.KIOSCO_BOTON_VOLVER_SESION, alPulsar: p.vm.cancelarActivacion)
+            Text(TextosKioscoKt.KIOSCO_NOTA_ACTIVAR)
                 .font(.footnote).foregroundStyle(Color.acTexto3)
         }
     }
@@ -35,13 +35,14 @@ private struct ActivarKiosco: View {
 private struct KioscoActivo: View {
     @ObservedObject var p: Pantalla<KioscoViewModel, KioscoUi>
     @Environment(\.horizontalSizeClass) private var clase
+    @Environment(\.scenePhase) private var fase
     @State private var confirmarSalida = false
 
     var body: some View {
         Group {
             if clase == .regular {
                 HStack(spacing: Espacio.l) {
-                    TarjetaKiosco { Encabezado(p: p, tamanoHora: 72, alSalir: { confirmarSalida = true }); QrKiosco(ui: p.ui, tamano: 260) }
+                    TarjetaKiosco { Encabezado(p: p, grande: true, alSalir: { confirmarSalida = true }); QrKiosco(ui: p.ui, tamano: 260) }
                     TarjetaKiosco { Marcar(p: p) }
                 }
                 .padding(Espacio.l)
@@ -49,7 +50,7 @@ private struct KioscoActivo: View {
                 // Teléfono: el teclado primero (a la vista sin desplazar) y el QR al final.
                 ScrollView {
                     VStack(spacing: Espacio.m) {
-                        Encabezado(p: p, tamanoHora: 44, alSalir: { confirmarSalida = true })
+                        Encabezado(p: p, grande: false, alSalir: { confirmarSalida = true })
                         TarjetaKiosco { Marcar(p: p) }
                         TarjetaKiosco { QrKiosco(ui: p.ui, tamano: 220) }
                     }
@@ -61,12 +62,18 @@ private struct KioscoActivo: View {
         // La pantalla no se apaga mientras sea kiosco.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        // QR nuevo cada 25 s (cambia cada 30).
-        .task {
+        // QR nuevo cada 25 s (cambia cada 30), solo con la app activa: al cambiar `fase` la tarea se cancela y se vuelve a lanzar.
+        .task(id: fase) {
+            guard fase == .active else { return }
             while !Task.isCancelled {
                 p.vm.cargarEstado()
                 try? await Task.sleep(for: .seconds(25))
             }
+        }
+        // Con VoiceOver se necesita más tiempo: la inactividad se duplica.
+        .onAppear { p.vm.lectorDePantalla(activo: UIAccessibility.isVoiceOverRunning) }
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
+            p.vm.lectorDePantalla(activo: UIAccessibility.isVoiceOverRunning)
         }
         .onChange(of: p.ui.mensaje?.texto) { _, _ in
             switch p.ui.mensaje?.tono {
@@ -75,11 +82,11 @@ private struct KioscoActivo: View {
             default: break
             }
         }
-        .alert("¿Sacar este equipo del modo kiosco?", isPresented: $confirmarSalida) {
-            Button("Salir del modo kiosco", role: .destructive) { p.vm.salirDelModo() }
-            Button("Cancelar", role: .cancel) {}
+        .alert(TextosKioscoKt.KIOSCO_SALIR_TITULO, isPresented: $confirmarSalida) {
+            Button(TextosKioscoKt.KIOSCO_SALIR_ACCION, role: .destructive) { p.vm.salirDelModo() }
+            Button(TextosKioscoKt.KIOSCO_CANCELAR, role: .cancel) {}
         } message: {
-            Text("Se borra la llave de este kiosco. Para volver a usarlo como kiosco vas a necesitar un código nuevo de «Kioscos y dispositivos».")
+            Text(TextosKioscoKt.KIOSCO_SALIR_MENSAJE)
         }
     }
 }
@@ -96,23 +103,29 @@ private struct TarjetaKiosco<Contenido: View>: View {
 
 private struct Encabezado: View {
     @ObservedObject var p: Pantalla<KioscoViewModel, KioscoUi>
-    let tamanoHora: CGFloat
+    let grande: Bool
     let alSalir: () -> Void
+    /// Crece con el tamaño de letra del sistema.
+    @ScaledMetric(relativeTo: .largeTitle) private var tamanoBase: CGFloat = 44
 
     var body: some View {
+        let tamanoHora = grande ? tamanoBase * 1.6 : tamanoBase
         VStack(spacing: 4) {
             // Mantener presionada la marca saca del modo kiosco (con confirmación): no está a la vista del personal.
-            Text("AvantCode Control").font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
-                .padding(.horizontal, Espacio.m).padding(.vertical, 4)
+            Text(TextosSesionKt.MARCA_CONTROL).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
+                .padding(.horizontal, Espacio.m)
+                .frame(minHeight: 44)
                 .contentShape(Capsule())
                 // Simultáneo: dentro del ScrollView un `onLongPressGesture` normal no llega a dispararse.
                 .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in alSalir() })
-                .accessibilityAction(named: "Salir del modo kiosco", alSalir)
+                .accessibilityHint(TextosKioscoKt.KIOSCO_SALIR_PISTA)
+                .accessibilityAction(named: TextosKioscoKt.KIOSCO_SALIR_ACCION, alSalir)
             Text(p.ui.lugar).font(.callout).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let hora = p.vm.hora()
-                Text(hora).font(.system(size: tamanoHora, weight: .semibold)).monospacedDigit().foregroundStyle(Color.acTexto)
-                    .accessibilityLabel("Hora \(hora.prefix(5))")
+                Text(TextosJornadaKt.formatoHora(hhmm: hora, de24: usa24Horas)).font(.system(size: tamanoHora, weight: .semibold)).monospacedDigit().foregroundStyle(Color.acTexto)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .accessibilityLabel(TextosKioscoKt.kioscoHoraDescripcion(hora: hora, de24: usa24Horas))
             }
         }
         .frame(maxWidth: .infinity)
@@ -124,13 +137,16 @@ private struct QrKiosco: View {
     let tamano: CGFloat
 
     var body: some View {
-        if let qr = ui.qr {
+        if ui.qr == nil, ui.qrCaducado {
+            // El QR venció sin poder renovarse: se oculta (uno vencido no marca) y se avisa.
+            AvisoTono(t: TextoConTono(texto: TextosKioscoKt.KIOSCO_QR_SIN_CONEXION, tono: .aviso))
+        } else if let qr = ui.qr {
             VStack(spacing: Espacio.m) {
                 CodigoQR(valor: qr)
                     .frame(width: tamano, height: tamano)
                     .padding(Espacio.l)
                     .background(Color.acBlanco, in: RoundedRectangle(cornerRadius: Radio.grande))
-                Text("Desde tu celular: abre AvantCode Control › Hoy › Marcar con QR del kiosco y apunta a este código. Cambia cada 30 segundos.")
+                Text(TextosKioscoKt.KIOSCO_QR_AYUDA)
                     .font(.footnote).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
             }
@@ -146,10 +162,10 @@ private struct Marcar: View {
         VStack(alignment: .leading, spacing: Espacio.l) {
             switch ui.paso {
             case .elegir:
-                Text("Hola, \(ui.persona ?? "").").font(.largeTitle.weight(.semibold)).foregroundStyle(Color.acTexto)
+                Text(TextosKioscoKt.kioscoSaludo(persona: ui.persona)).font(.largeTitle.weight(.semibold)).foregroundStyle(Color.acTexto)
                     .accessibilityAddTraits(.isHeader)
                 if ui.siguientes.isEmpty {
-                    Text("Tu jornada de hoy ya terminó. Si marcaste tu salida por error, pide una corrección desde tu celular.")
+                    Text(TextosKioscoKt.KIOSCO_JORNADA_TERMINADA)
                 }
                 ForEach(ui.siguientes, id: \.self) { t in
                     let principal = t == .entrada || t == .salida
@@ -161,35 +177,41 @@ private struct Marcar: View {
                     .background(principal ? Color.acNegro : Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
                     .disabled(ui.ocupado)
                 }
-                BotonTexto(texto: "No soy yo", alPulsar: p.vm.reiniciar)
+                BotonTexto(texto: TextosKioscoKt.KIOSCO_BOTON_NO_SOY_YO, alPulsar: p.vm.reiniciar)
             case .listo:
                 if let m = ui.mensaje { AvisoTono(t: m) }
-                Button { p.vm.reiniciar() } label: { Text("Listo").frame(maxWidth: .infinity, minHeight: 56) }
+                Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_LISTO).frame(maxWidth: .infinity, minHeight: 56) }
                     .foregroundStyle(Color.acTexto)
                     .background(Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
             default:
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ui.etiqueta).font(.subheadline.weight(.medium)).foregroundStyle(Color.acTexto3)
                     Text(ui.pantalla.isEmpty ? " " : ui.pantalla)
-                        .font(.system(size: 30, weight: .semibold)).kerning(6).monospacedDigit()
-                        .padding(.horizontal, Espacio.l)
+                        .font(.title.weight(.semibold)).kerning(6).monospacedDigit()
+                        // Un número largo se reduce o pasa a otra línea; no se corta.
+                        .lineLimit(2).minimumScaleFactor(0.5)
+                        .padding(.horizontal, Espacio.l).padding(.vertical, Espacio.s)
                         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                         .background(Color.acTexto.opacity(Opacidad.superficieTenue), in: RoundedRectangle(cornerRadius: Radio.medio))
-                        .accessibilityLabel(ui.paso == .pin ? "\(ui.etiqueta): \(ui.pin.count) dígitos" : "\(ui.etiqueta): \(ui.numero.isEmpty ? "vacío" : ui.numero)")
+                        // Se lee entero («PIN, 3 de 4 dígitos»), no punto por punto.
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(ui.paso == .pin
+                            ? TextosKioscoKt.kioscoPinDescripcion(digitos: Int32(ui.pin.count))
+                            : TextosKioscoKt.kioscoNumeroDescripcion(numero: ui.numero))
                 }
                 if let m = ui.mensaje { AvisoTono(t: m) }
                 Teclado(alDigito: { p.vm.digito(d: $0) }, alBorrar: p.vm.borrar)
                 if ui.paso == .numero {
-                    BotonPrincipal(texto: "Continuar", habilitado: !ui.numero.isEmpty, alPulsar: p.vm.continuar)
+                    BotonPrincipal(texto: TextosKioscoKt.KIOSCO_BOTON_CONTINUAR, habilitado: !ui.numero.isEmpty, alPulsar: p.vm.continuar)
                 } else {
                     HStack(spacing: Espacio.s) {
-                        Button { p.vm.reiniciar() } label: { Text("Volver").frame(maxWidth: .infinity, minHeight: 52) }
+                        Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_VOLVER).frame(maxWidth: .infinity, minHeight: 52) }
                             .foregroundStyle(Color.acTexto)
                             .overlay(Capsule().stroke(Color.acBorde))
-                        BotonPrincipal(texto: "Entrar", habilitado: ui.puedeEntrar, cargando: ui.ocupado, alPulsar: p.vm.entrar)
+                        BotonPrincipal(texto: TextosSesionKt.BOTON_ENTRAR, habilitado: ui.puedeEntrar, cargando: ui.ocupado, alPulsar: p.vm.entrar)
                     }
                 }
-                Text("Tu PIN lo creas en la app › Perfil › PIN del kiosco, o en control.avantcode.mx › Mi cuenta.")
+                Text(TextosKioscoKt.KIOSCO_AYUDA_PIN)
                     .font(.footnote).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }
@@ -221,7 +243,7 @@ private struct Teclado: View {
                             }
                             .foregroundStyle(Color.acTexto)
                             .background(Color.acTexto.opacity(Opacidad.botonTenue), in: RoundedRectangle(cornerRadius: Radio.medio))
-                            .accessibilityLabel(t == "⌫" ? "Borrar" : t)
+                            .accessibilityLabel(t == "⌫" ? TextosKioscoKt.KIOSCO_BOTON_BORRAR : t)
                         }
                     }
                 }
@@ -237,7 +259,7 @@ private struct CodigoQR: View {
     var body: some View {
         if let imagen = Self.imagen(valor) {
             Image(uiImage: imagen).interpolation(.none).resizable().scaledToFit()
-                .accessibilityLabel("Código QR temporal para marcar desde el celular")
+                .accessibilityLabel(TextosKioscoKt.KIOSCO_QR_DESCRIPCION)
         }
     }
 
@@ -256,9 +278,9 @@ struct ActualizarView: View {
     let mensaje: String
     var body: some View {
         // La liga a la App Store se agrega cuando exista la ficha (P4).
-        PantallaFormulario(titulo: "Actualiza la app") {
+        PantallaFormulario(titulo: TextosKioscoKt.ACTUALIZAR_TITULO) {
             Text(mensaje).foregroundStyle(Color.acTexto)
-            Text("Búscala en la App Store como «AvantCode Control».").font(.footnote).foregroundStyle(Color.acTexto3)
+            Text(TextosKioscoKt.ACTUALIZAR_BUSCAR_APP_STORE).font(.footnote).foregroundStyle(Color.acTexto3)
         }
     }
 }

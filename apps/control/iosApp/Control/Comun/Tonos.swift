@@ -31,6 +31,8 @@ struct AvisoTono: View {
             .padding(Espacio.m).frame(maxWidth: .infinity, alignment: .leading)
             .background(c.fondo, in: RoundedRectangle(cornerRadius: Radio.medio))
             .onAppear { UIAccessibility.post(notification: .announcement, argument: t.texto) }
+            // Si cambia sin desaparecer (otro error, otro resultado), se vuelve a anunciar.
+            .onChange(of: t.texto) { _, nuevo in UIAccessibility.post(notification: .announcement, argument: nuevo) }
     }
 }
 
@@ -40,22 +42,30 @@ struct Nota: View {
 }
 
 /// Un marcaje: hora, tipo, lugar y estado. `accion` agrega un botón al final (p. ej. «Corregir»).
+/// VoiceOver lee la fila de una vez; el botón de `accion` queda aparte.
+/// La hora sigue el formato del sistema (12 o 24 h) y su ancho crece con la letra grande.
 struct Registro<Accion: View>: View {
     let m: Marcaje
     @ViewBuilder var accion: () -> Accion
+    @ScaledMetric(relativeTo: .body) private var anchoHora: CGFloat = 56
     var body: some View {
+        let hora = TextosJornadaKt.formatoHora(hhmm: m.horaLocal, de24: usa24Horas)
         HStack(spacing: Espacio.m) {
-            Text(m.horaLocal).fontWeight(.semibold).monospacedDigit().frame(width: 56, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(m.tipo.texto)
-                let lugar = TextosJornadaKt.lugarDe(m: m)
-                if !lugar.isEmpty {
-                    Label(lugar, systemImage: "mappin").font(.footnote).foregroundStyle(Color.acTexto3)
+            HStack(spacing: Espacio.m) {
+                Text(hora).fontWeight(.semibold).monospacedDigit().frame(minWidth: anchoHora, alignment: .leading)
+                // El estado va debajo: con la hora en 12 h («2:32 p. m.») y el lápiz, a la derecha no cabe.
+                VStack(alignment: .leading, spacing: Espacio.xs) {
+                    Text(m.tipo.texto)
+                    let lugar = TextosJornadaKt.lugarDe(m: m)
+                    if !lugar.isEmpty {
+                        Label(lugar, systemImage: "mappin").font(.footnote).foregroundStyle(Color.acTexto3)
+                    }
+                    Etiqueta(t: TextoConTono(texto: TextosJornadaKt.textoEstadoMarcaje(estado: m.estado), tono: TextosRegistrosKt.tonoMarcaje(estado: m.estado)))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer()
-            Etiqueta(t: TextoConTono(texto: TextosJornadaKt.textoEstadoMarcaje(estado: m.estado), tono: TextosRegistrosKt.tonoMarcaje(estado: m.estado)))
-                .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(TextosJornadaKt.descripcionMarcaje(m: m, hora: hora))
             accion()
         }
         .padding(.vertical, Espacio.s)

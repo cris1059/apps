@@ -12,12 +12,13 @@ struct AvisosView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Espacio.l) {
                 if let aviso = ui.aviso { AvisoTono(t: aviso) }
+                if let error = ui.errorRecarga { AvisoTono(t: TextoConTono(texto: error, tono: .error)) }
                 if let avisos = ui.avisos {
                     if avisos.isEmpty {
                         Tarjeta {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("No tienes avisos").fontWeight(.semibold)
-                                Text("Aquí verás cuando se resuelva una corrección, si olvidaste marcar y otros avisos de tu empresa.")
+                                Text(TextosAvisosKt.AVISOS_VACIO_TITULO).fontWeight(.semibold)
+                                Text(TextosAvisosKt.AVISOS_VACIO_TEXTO)
                                     .font(.footnote).foregroundStyle(Color.acTexto3)
                             }
                             .padding(.vertical, Espacio.m)
@@ -32,14 +33,14 @@ struct AvisosView: View {
                     }
                 } else if let error = ui.errorCarga {
                     AvisoTono(t: TextoConTono(texto: error, tono: .error))
-                    Button("Reintentar", action: p.vm.reintentar).buttonStyle(.bordered)
+                    BotonReintentar(alPulsar: p.vm.reintentar)
                 } else {
-                    HStack(spacing: Espacio.m) { ProgressView(); Text("Cargando…").foregroundStyle(Color.acTexto3) }
+                    HStack(spacing: Espacio.m) { ProgressView(); Text(TextosAvisosKt.AVISOS_CARGANDO).foregroundStyle(Color.acTexto3) }
                 }
 
                 if ui.esAdministrador, let pref = ui.preferencias {
-                    Text("Avisos automáticos de la empresa").font(.headline).accessibilityAddTraits(.isHeader)
-                    Text(pref.canales.correo ? "Llegan aquí y por correo." : "Llegan aquí. Por correo, desde el plan Base.")
+                    Text(TextosAvisosKt.AVISOS_AUTOMATICOS_TITULO).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(pref.canales.correo ? TextosAvisosKt.AVISOS_CANALES_CON_CORREO : TextosAvisosKt.AVISOS_CANALES_SIN_CORREO)
                         .font(.footnote).foregroundStyle(Color.acTexto3)
                     Tarjeta {
                         ForEach(Array(pref.tipos.enumerated()), id: \.offset) { i, t in
@@ -60,13 +61,13 @@ struct AvisosView: View {
             .padding(Espacio.xl)
         }
         .background(Color.acFondo)
-        .navigationTitle("Avisos")
+        .navigationTitle(TextosAvisosKt.AVISOS_TITULO)
         .toolbar {
             if ui.noLeidos > 0 {
-                ToolbarItem(placement: .topBarTrailing) { Button("Marcar todo como leído", action: p.vm.marcarTodos).foregroundStyle(Color.acTexto) }
+                ToolbarItem(placement: .topBarTrailing) { Button(TextosAvisosKt.AVISOS_MARCAR_TODOS, action: p.vm.marcarTodos).foregroundStyle(Color.acTexto) }
             }
         }
-        .refreshable { p.vm.cargar() }
+        .refreshable { try? await p.vm.recargar() }
         .onAppear { p.vm.cargar() }
     }
 
@@ -92,6 +93,11 @@ private struct FilaAviso: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(a.titulo).fontWeight(a.leido ? .regular : .bold)
                         Spacer()
+                        if a.porCorreo {
+                            Image(systemName: "envelope")
+                                .font(.footnote).foregroundStyle(Color.acTexto3)
+                                .accessibilityLabel(TextosAvisosKt.AVISO_POR_CORREO)
+                        }
                         Text(cuando).font(.footnote).foregroundStyle(Color.acTexto3)
                     }
                     Text(a.texto).font(.callout).foregroundStyle(Color.acTexto3).multilineTextAlignment(.leading)
@@ -103,6 +109,6 @@ private struct FilaAviso: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color.acTexto)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(a.leido ? "Leído" : "No leído")
+        .accessibilityValue(a.leido ? TextosAvisosKt.AVISO_LEIDO : TextosAvisosKt.AVISO_NO_LEIDO)
     }
 }

@@ -37,6 +37,7 @@ object OpacidadesAC {
     const val fondoError = 0.10f     // sobre `error`
     const val superficieTenue = 0.05f // sobre `texto`: campo o tarjeta tenue (kiosco)
     const val botonTenue = 0.06f      // sobre `texto`: botón secundario tenue (kiosco)
+    const val deshabilitado = 0.4f    // control deshabilitado (botón principal, marcar)
 }
 
 /** Espaciado en dp / pt (escala de 4). */

@@ -61,13 +61,13 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
 - [x] `/tokens-web`: comparar los tokens de la web con `Tokens.kt`. Brechas en `docs/DISENO.md`; decisiones en P11.
 - [x] Quitar los valores sueltos que no requieren decisión: textos y opacidades de estado, blanco, superficie tenue y tema de Academy iOS.
 - [ ] Íconos de la app (Control y Academy) con la marca: adaptive icon en Android y AppIcon en iOS.
-- [ ] `/auditar-pantalla` en cada pantalla de Control (diseño nativo, tokens y accesibilidad: TalkBack / VoiceOver, letra grande, contraste, áreas táctiles), en este orden:
-  - [ ] Entrar · Dos pasos · Contraseña
-  - [ ] Hoy
-  - [ ] Registros (con la hoja de corrección)
-  - [ ] Avisos
-  - [ ] Perfil · PIN del kiosco · Bloqueo
-  - [ ] Kiosco · Actualizar
+- [x] `/auditar-pantalla` en cada pantalla de Control (diseño nativo, tokens y accesibilidad: TalkBack / VoiceOver, letra grande, contraste, áreas táctiles), en este orden:
+  - [x] Entrar · Dos pasos · Contraseña
+  - [x] Hoy
+  - [x] Registros (con la hoja de corrección)
+  - [x] Avisos
+  - [x] Perfil · PIN del kiosco · Bloqueo
+  - [x] Kiosco · Actualizar
 - [ ] Aplicar las decisiones de P11 (radios, Inter, modo oscuro): pendiente desde SP-02.
 
 ## Pendientes (bloqueados)
@@ -103,6 +103,14 @@ Límite: 40 peticiones por minuto por IP en `/kiosco`.
   - Las alturas de botón van de 48 a 64 sin token (P11).
   - El botón «Corregir» de Registros en iOS medía 36×36 (menos del mínimo de 44): se corrigió.
 
+- **`/auditar-pantalla` (todas las pantallas):**
+  - Componentes comunes nuevos: `Titulo` (encabezado) y `BotonReintentar` en Android; `BotonReintentar`, `usa24Horas` y `AvisoTono` que se vuelve a anunciar en iOS; token `OpacidadesAC.deshabilitado`.
+  - Horas en el formato del sistema (`formatoHora`). Con 12 h la fila de marcaje no cabía con el lápiz: el estado va debajo del tipo y el lugar.
+  - Jalar para recargar en Android lo pone `InicioPantalla` (el scroll es suyo); un `PullToRefreshBox` dentro de un `verticalScroll` no recibe el gesto.
+  - La cortina de privacidad de iOS en `.inactive` tapaba los avisos del sistema y hacía las pruebas de interfaz 3-4 veces más lentas: solo se muestra en `.background`.
+  - `FLAG_SECURE` solo en compilaciones no depurables: en la variante local las capturas de verificación saldrían en negro.
+
 ## Registro
 - 2026-12-06 · Se crea el subplan. Se empieza por el kiosco y app-config, que no dependen de nadie.
 - 2026-12-06 · Kiosco nativo y app-config en compartido + Android + iOS, probados contra el backend local.
+- 2026-12-06 · `/auditar-pantalla` en Hoy, Registros, Avisos, Perfil/PIN/Bloqueo y Kiosco/Actualizar (5 subagentes Sonnet en paralelo, una sola ronda de compilación al final). 107 pruebas compartidas, builds limpios y 3/3 pruebas de interfaz contra el backend real.

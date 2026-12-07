@@ -1,4 +1,5 @@
 import SwiftUI
+import ControlKit
 
 /// Se muestra al volver a la app si la persona activó el desbloqueo en Perfil.
 struct BloqueoView: View {
@@ -10,15 +11,10 @@ struct BloqueoView: View {
     @Environment(\.scenePhase) private var fase
 
     var body: some View {
-        VStack(spacing: Espacio.l) {
-            Spacer()
-            Image(systemName: "lock.fill").font(.system(size: 44))
-            Text("Hola, \(nombre.split(separator: " ").first.map(String.init) ?? nombre)").font(.title.bold())
-            Text("Desbloquea para continuar.").foregroundStyle(Color.acTexto3)
-            MensajeError(texto: error)
-            BotonPrincipal(texto: "Desbloquear") { pedir() }
-            BotonTexto(texto: "Cerrar sesión", alPulsar: alCerrarSesion)
-            Spacer()
+        // Con letra grande el contenido se desplaza; si cabe, queda centrado.
+        ViewThatFits(in: .vertical) {
+            contenido.frame(maxHeight: .infinity)
+            ScrollView { contenido }
         }
         .padding(Espacio.xl)
         .background(Color.acFondo.ignoresSafeArea())
@@ -28,10 +24,22 @@ struct BloqueoView: View {
         }
     }
 
+    private var contenido: some View {
+        VStack(spacing: Espacio.l) {
+            Image(systemName: "lock.fill").font(.largeTitle).imageScale(.large).accessibilityHidden(true)
+            Text(TextosPerfilKt.saludoBloqueo(nombre: nombre)).font(.title.bold()).multilineTextAlignment(.center)
+            Text(TextosPerfilKt.TEXTO_BLOQUEO).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
+            MensajeError(texto: error)
+            BotonPrincipal(texto: TextosPerfilKt.BOTON_DESBLOQUEAR) { pedir() }
+            BotonTexto(texto: TextosPerfilKt.BOTON_CERRAR_SESION, alPulsar: alCerrarSesion)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private func pedir() {
         error = nil
         Task {
-            let r = await Biometria.pedir("Desbloquear AvantCode Control")
+            let r = await Biometria.pedir(TextosPerfilKt.TITULO_DESBLOQUEAR)
             if r.ok { alDesbloquear() } else { error = r.error }
         }
     }

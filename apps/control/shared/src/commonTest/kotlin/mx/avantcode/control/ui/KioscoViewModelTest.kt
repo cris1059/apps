@@ -5,6 +5,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -22,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -152,5 +154,63 @@ class KioscoViewModelTest {
         k.vm.salirDelModo()
         assertEquals(ModoKiosco.Estado.APAGADO, k.modo.estado.value)
         assertNull(k.modo.tokenActual())
+    }
+
+    @Test
+    fun laInactividadCancelaElEntrarEnCurso() = runTest(programador) {
+        val k = kiosco("LLAVE", "POST kiosco/identificar" to { delay(60_000); json("""{"persona":{"nombre":"Persona"},"siguientes":["entrada"]}""") })
+        "105".forEach(k.vm::digito)
+        k.vm.continuar()
+        "2580".forEach(k.vm::digito)
+        k.vm.entrar()
+        assertTrue(k.vm.ui.value.ocupado)
+
+        // El servidor tarda más que la inactividad: se reinicia y la respuesta tardía no deja a nadie identificado.
+        advanceTimeBy(KioscoViewModel.INACTIVO_MS + 1)
+        assertEquals(PasoKiosco.NUMERO, k.vm.ui.value.paso)
+        assertFalse(k.vm.ui.value.ocupado)
+        advanceTimeBy(60_000)
+        assertEquals(PasoKiosco.NUMERO, k.vm.ui.value.paso)
+        assertNull(k.vm.ui.value.persona)
+        assertEquals("", k.vm.ui.value.numero)
+        assertEquals("", k.vm.ui.value.pin)
+    }
+
+    @Test
+    fun cargarEstadoNoEncadenaConsultas() = runTest(programador) {
+        val k = kiosco("LLAVE", "GET kiosco/estado" to { delay(10_000); json(estado) })
+        k.vm.cargarEstado()
+        k.vm.cargarEstado()
+        k.vm.cargarEstado()
+        advanceTimeBy(10_001)
+        assertEquals(1, k.s.peticiones.count { it.url.encodedPath.endsWith("kiosco/estado") })
+    }
+
+    @Test
+    fun elQrQueNoSeRenuevaSeOcultaYAvisa() = runTest(programador) {
+        val k = kiosco("LLAVE", "GET kiosco/estado" to { json(estado) })
+        k.vm.cargarEstado()
+        assertTrue(k.vm.ui.value.qr != null)
+        // Sin renovar durante dos ventanas (60 s) el QR ya no sirve.
+        advanceTimeBy(59_000)
+        assertTrue(k.vm.ui.value.qr != null)
+        advanceTimeBy(2_000)
+        assertNull(k.vm.ui.value.qr)
+        assertTrue(k.vm.ui.value.qrCaducado)
+        // Al volver la conexión reaparece.
+        k.vm.cargarEstado()
+        assertTrue(k.vm.ui.value.qr != null)
+        assertFalse(k.vm.ui.value.qrCaducado)
+    }
+
+    @Test
+    fun conLectorDePantallaLaInactividadDuraElDoble() = runTest(programador) {
+        val k = kiosco("LLAVE")
+        k.vm.lectorDePantalla(true)
+        "105".forEach(k.vm::digito)
+        advanceTimeBy(KioscoViewModel.INACTIVO_MS + 1)
+        assertEquals("105", k.vm.ui.value.numero)
+        advanceTimeBy(KioscoViewModel.INACTIVO_MS + 1)
+        assertEquals("", k.vm.ui.value.numero)
     }
 }

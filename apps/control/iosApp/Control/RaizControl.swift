@@ -28,7 +28,7 @@ struct RaizControl: View {
     }
 }
 
-/// Antes que la sesión: la versión mínima (`/app-config`) y el modo kiosco, que no usa sesión de persona.
+/// Antes que la sesión: el modo kiosco (sin sesión de persona ni versión mínima) y la versión mínima (`/app-config`).
 private struct VersionYKiosco<Sesion: View>: View {
     @StateObject private var actualizar: ObservadoOpcional<String>
     @StateObject private var kiosco = Pantalla(ControlViewModels.shared.kiosco()) { $0.ui }
@@ -41,10 +41,11 @@ private struct VersionYKiosco<Sesion: View>: View {
     }
 
     var body: some View {
-        if let mensaje = actualizar.valor {
-            ActualizarView(mensaje: mensaje)
-        } else if modo.valor != .apagado {
+        // El kiosco no está sujeto a la versión mínima (como en la web): va primero.
+        if modo.valor != .apagado {
             KioscoView(p: kiosco, modo: modo.valor)
+        } else if let mensaje = actualizar.valor {
+            ActualizarView(mensaje: mensaje)
         } else {
             sesion()
         }

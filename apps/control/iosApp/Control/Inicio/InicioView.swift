@@ -2,11 +2,13 @@ import SwiftUI
 import ControlKit
 
 /// Vista de empleado (Plan Maestro §3): Hoy · Registros · Avisos · Perfil.
+private enum Pestana: Hashable { case hoy, registros, avisos, perfil }
+
 struct InicioView: View {
     let perfil: Perfil
     @ObservedObject var perfilVm: Pantalla<PerfilViewModel, KotlinBoolean>
     let alCambiarContrasena: () -> Void
-    @State private var pestana = 0
+    @State private var pestana = Pestana.hoy
     @StateObject private var enlace = ObservadoOpcional(ControlViewModels.shared.buzon().qr)
     // Avisos vive aquí: la pestaña muestra cuántos no ha leído. Sin push todavía (SP-05): se recarga
     // al volver a la app y cada 2 minutos. InicioView se crea de nuevo para cada persona (`.id` en RaizControl).
@@ -19,25 +21,25 @@ struct InicioView: View {
                 // Un ViewModel por persona: si cierra sesión y entra otra, no ve el día de la anterior.
                 HoyView(nombre: primerNombre).id(perfil.usuario.id)
             }
-            .tabItem { Label("Hoy", systemImage: "house.fill") }
-            .tag(0)
+            .tabItem { Label(TextosAvisosKt.PESTANA_HOY, systemImage: "house.fill") }
+            .tag(Pestana.hoy)
             NavigationStack { RegistrosView() }
-                .tabItem { Label("Registros", systemImage: "calendar") }
-                .tag(1)
+                .tabItem { Label(TextosAvisosKt.PESTANA_REGISTROS, systemImage: "calendar") }
+                .tag(Pestana.registros)
             NavigationStack {
                 AvisosView(p: avisos) { destino in
-                    if case .registros = onEnum(of: destino) { pestana = 1 } else { pestana = 0 }
+                    if case .registros = onEnum(of: destino) { pestana = .registros } else { pestana = .hoy }
                 }
             }
-            .tabItem { Label("Avisos", systemImage: "bell.fill") }
+            .tabItem { Label(TextosAvisosKt.PESTANA_AVISOS, systemImage: "bell.fill") }
             .badge(avisos.ui.insignia.map { Text($0) })
-            .tag(2)
+            .tag(Pestana.avisos)
             NavigationStack { PerfilView(perfil: perfil, p: perfilVm, alCambiarContrasena: alCambiarContrasena) }
-                .tabItem { Label("Perfil", systemImage: "person.fill") }
-                .tag(3)
+                .tabItem { Label(TextosAvisosKt.PESTANA_PERFIL, systemImage: "person.fill") }
+                .tag(Pestana.perfil)
         }
         // Llegó el QR del kiosco por enlace: a la pestaña Hoy, que es la que marca.
-        .onChange(of: enlace.valor) { _, v in if v != nil { pestana = 0 } }
+        .onChange(of: enlace.valor) { _, v in if v != nil { pestana = .hoy } }
         .onChange(of: fase) { _, f in if f == .active { avisos.vm.cargar() } }
         .task {
             while !Task.isCancelled {

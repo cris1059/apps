@@ -17,3 +17,6 @@
 - `rememberModalBottomSheetState` está marcado como obsoleto. Se deja con `@Suppress` hasta que el reemplazo sea estable.
 - Una captura en blanco tras reinstalar en el emulador sin ventana es una superficie vieja de WindowManager, no un error de la app. Se arregla abriendo la app en frío.
 - El selector de fecha sale en el idioma del teléfono (el emulador está en inglés).
+- Jalar para recargar lo pone `InicioPantalla` (dueña del `verticalScroll` de cada pestaña). Un `PullToRefreshBox` dentro de un `verticalScroll` no recibe el gesto: no lo agregues en los `*Contenido`.
+- `FLAG_SECURE` (privacidad en apps recientes) solo se activa en compilaciones no depurables; en `localDebug` las capturas de mobile-mcp funcionan.
+- Las horas que ve la persona pasan por `formatoHora(hhmm, DateFormat.is24HourFormat(contexto))`: con 12 h ocupan más ancho, revisa que la fila quepa.

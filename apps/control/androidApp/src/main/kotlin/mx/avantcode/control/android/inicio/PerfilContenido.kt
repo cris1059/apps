@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,12 +24,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import mx.avantcode.control.android.comun.MensajeError
+import mx.avantcode.control.android.comun.Titulo
 import mx.avantcode.control.android.BuildConfig
 import mx.avantcode.control.android.seguridad.Biometria
+import mx.avantcode.control.sesion.AYUDA_BIOMETRIA
+import mx.avantcode.control.sesion.BOTON_CERRAR_SESION
+import mx.avantcode.control.sesion.ETIQUETA_BIOMETRIA
+import mx.avantcode.control.sesion.ETIQUETA_CORREO
+import mx.avantcode.control.sesion.ETIQUETA_EMPRESA
+import mx.avantcode.control.sesion.ETIQUETA_NOMBRE
+import mx.avantcode.control.sesion.ETIQUETA_NUMERO_EMPLEADO
+import mx.avantcode.control.sesion.ETIQUETA_PUESTO
+import mx.avantcode.control.sesion.ETIQUETA_ROL
+import mx.avantcode.control.sesion.FILA_CAMBIAR_CONTRASENA
+import mx.avantcode.control.sesion.FILA_PIN_KIOSCO
 import mx.avantcode.control.sesion.Perfil
+import mx.avantcode.control.sesion.TEXTO_SIN_BIOMETRIA
+import mx.avantcode.control.sesion.TITULO_ACTIVAR_BIOMETRIA
+import mx.avantcode.control.sesion.TITULO_PERFIL
+import mx.avantcode.control.sesion.nombreRol
 import mx.avantcode.control.ui.PerfilViewModel
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
@@ -39,52 +59,66 @@ internal fun PerfilContenido(perfil: Perfil, alCambiarContrasena: () -> Unit, vm
     val actividad = LocalContext.current as FragmentActivity
     val u = perfil.usuario
     var pin by rememberSaveable { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    Titulo("Perfil")
+    Titulo(TITULO_PERFIL)
     Tarjeta {
-        Dato("Nombre", u.nombre)
-        u.correo?.let { Dato("Correo", it) }
-        u.puesto?.let { Dato("Puesto", it) }
-        u.numeroEmpleado?.let { Dato("Número de empleado", it) }
-        Dato("Empresa", perfil.empresa.nombre)
+        Dato(ETIQUETA_NOMBRE, u.nombre)
+        u.correo?.let { Dato(ETIQUETA_CORREO, it) }
+        Dato(ETIQUETA_ROL, nombreRol(u.rol))
+        u.puesto?.let { Dato(ETIQUETA_PUESTO, it) }
+        u.numeroEmpleado?.let { Dato(ETIQUETA_NUMERO_EMPLEADO, it) }
+        Dato(ETIQUETA_EMPRESA, perfil.empresa.nombre)
     }
     Tarjeta {
-        Fila("Cambiar contraseña", alPulsar = alCambiarContrasena)
+        Fila(FILA_CAMBIAR_CONTRASENA, alPulsar = alCambiarContrasena)
         HorizontalDivider()
         if (u.registraJornada) {
-            Fila("PIN del kiosco", alPulsar = { pin = true })
+            Fila(FILA_PIN_KIOSCO, alPulsar = { pin = true })
             HorizontalDivider()
         }
         if (Biometria.disponible(actividad)) {
+            // Toda la fila enciende o apaga (TalkBack dice qué enciende); el Switch solo muestra el estado.
+            val cambiar = { activar: Boolean ->
+                error = null
+                // Para activarla se confirma primero que funciona en este equipo.
+                if (activar) Biometria.pedir(actividad, TITULO_ACTIVAR_BIOMETRIA, alExito = { vm.cambiarBiometria(true) }, alFallo = { error = it })
+                else vm.cambiarBiometria(false)
+            }
             Row(
-                Modifier.fillMaxWidth().padding(vertical = EspaciadoAC.s.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = biometria, role = Role.Switch, onValueChange = cambiar)
+                    .padding(vertical = EspaciadoAC.s.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Desbloquear con huella o rostro")
-                    Text("Se pide al volver a abrir la app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(ETIQUETA_BIOMETRIA)
+                    Text(AYUDA_BIOMETRIA, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(
-                    checked = biometria,
-                    onCheckedChange = { activar ->
-                        // Para activarla se confirma primero que funciona en este equipo.
-                        if (activar) Biometria.pedir(actividad, "Activar desbloqueo", alExito = { vm.cambiarBiometria(true) })
-                        else vm.cambiarBiometria(false)
-                    },
-                )
+                Switch(checked = biometria, onCheckedChange = null)
             }
         } else {
             Text(
-                "Este equipo no tiene huella, rostro ni PIN configurados.",
+                TEXTO_SIN_BIOMETRIA,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = EspaciadoAC.s.dp),
             )
         }
     }
-    if (pin) PinHoja(koinViewModel(key = "pin-${u.id}"), alCerrar = { pin = false })
-    OutlinedButton(onClick = vm::cerrarSesion, modifier = Modifier.fillMaxWidth()) { Text("Cerrar sesión") }
+    MensajeError(error)
+    if (pin) {
+        PinHoja(
+            koinViewModel(key = "pin-${u.id}"),
+            sinContrasena = u.conContrasena == false,
+            alCrearContrasena = { pin = false; alCambiarContrasena() },
+            alCerrar = { pin = false },
+        )
+    }
+    OutlinedButton(onClick = vm::cerrarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(BOTON_CERRAR_SESION) }
     Text(
         "Versión ${BuildConfig.VERSION_NAME} · ${BuildConfig.AMBIENTE}",
         style = MaterialTheme.typography.bodySmall,
@@ -102,16 +136,19 @@ internal fun Tarjeta(contenido: @Composable () -> Unit) = Surface(
 }
 
 @Composable
-internal fun Dato(etiqueta: String, valor: String) = Column(Modifier.padding(vertical = EspaciadoAC.s.dp)) {
+internal fun Dato(etiqueta: String, valor: String) = Column(
+    Modifier.padding(vertical = EspaciadoAC.s.dp).semantics(mergeDescendants = true) {},
+) {
     Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(valor, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
-private fun Fila(texto: String, alPulsar: () -> Unit) = Text(
-    texto,
-    modifier = Modifier
+private fun Fila(texto: String, alPulsar: () -> Unit) = Row(
+    Modifier
         .fillMaxWidth()
+        .heightIn(min = 48.dp)
         .clickable(role = Role.Button, onClick = alPulsar)
         .padding(vertical = EspaciadoAC.m.dp),
-)
+    verticalAlignment = Alignment.CenterVertically,
+) { Text(texto) }

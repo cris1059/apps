@@ -35,9 +35,10 @@ fun RaizControl(vm: RaizViewModel = koinViewModel(), kiosco: KioscoViewModel = k
     val estado by vm.estado.collectAsStateWithLifecycle()
     val actualizar by vm.actualizar.collectAsStateWithLifecycle()
     val modo by kiosco.modoEstado.collectAsStateWithLifecycle()
-    // Versión mínima (app-config) antes que todo; luego el modo kiosco, que no usa sesión de persona.
-    actualizar?.let { return ActualizarPantalla(it) }
+    // El modo kiosco va primero (como en la web, el kiosco no está sujeto a la versión mínima y no usa sesión de persona);
+    // luego la versión mínima (app-config).
     if (modo != ModoKiosco.Estado.APAGADO) return KioscoPantalla(kiosco, modo)
+    actualizar?.let { return ActualizarPantalla(it) }
     Crossfade(targetState = estado::class, label = "sesion") { _ ->
         when (val e = estado) {
             EstadoControl.Iniciando -> Cargando()

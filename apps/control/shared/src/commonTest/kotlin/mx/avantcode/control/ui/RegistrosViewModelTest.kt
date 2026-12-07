@@ -122,6 +122,9 @@ class RegistrosViewModelTest {
         assertEquals("Pedir una corrección", f.titulo)
         assertEquals(TipoMarcaje.ENTRADA, f.tipo)
         assertEquals("2026-12-06", f.fecha)
+        // La hora que muestra el selector es la que se envía.
+        assertEquals("09:00", f.hora)
+        vm.cambiarHora("")
         vm.enviarCorreccion()
         assertEquals("Escribe la hora correcta.", vm.ui.value.formulario?.error)
         vm.cambiarHora("08:55")
@@ -149,6 +152,39 @@ class RegistrosViewModelTest {
         assertNotNull(f)
         assertEquals("La hora que propones todavía no pasa.", f.error)
         assertFalse(f.enviando)
+    }
+
+    @Test
+    fun laHoraInicialSeEnviaSinTocarElSelector() = runTest {
+        val s = servidor()
+        s.rutas["POST jornada/correcciones"] = { json("""{"correccion":{"id_correccion":9}}""", HttpStatusCode.Created) }
+        val vm = armar(s)
+        vm.abrirCorreccion()
+        vm.cambiarMotivo("Olvidé marcar la entrada")
+        vm.enviarCorreccion()
+        assertTrue(s.cuerpos("jornada/correcciones").single().contains(""""hora":"09:00""""))
+        assertNull(vm.ui.value.formulario)
+    }
+
+    @Test
+    fun lasJornadasQuedanDeLaMasRecienteALaMasAntigua() = runTest {
+        val fechas = armar(servidor()).ui.value.datos!!.jornadas.map { it.fecha }
+        assertEquals(fechas.sortedDescending(), fechas)
+    }
+
+    @Test
+    fun recargarMuestraElErrorSobreLosDatosYSeLimpiaAlRecargarBien() = runTest {
+        val s = servidor()
+        val vm = armar(s)
+        s.rutas["jornada/mis-registros"] = { falla(HttpStatusCode.InternalServerError, "ERROR", "Sin conexión.") }
+        vm.recargar()
+        assertNotNull(vm.ui.value.datos)
+        assertNull(vm.ui.value.errorCarga)
+        assertEquals("Sin conexión.", vm.ui.value.errorRecarga)
+        s.rutas["jornada/mis-registros"] = { json(registros) }
+        vm.recargar()
+        assertNull(vm.ui.value.errorRecarga)
+        assertFalse(vm.ui.value.recargando)
     }
 
     @Test

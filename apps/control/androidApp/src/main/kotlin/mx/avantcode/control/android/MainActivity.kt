@@ -1,7 +1,9 @@
 package mx.avantcode.control.android
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
@@ -16,6 +18,11 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Privacidad: la vista de apps recientes y las capturas no muestran datos de la persona.
+        // En las compilaciones de depuración se omite para poder verificar con capturas (mobile-mcp, adb).
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        }
         // Solo la primera vez: al rotar, el intent es el mismo y el QR ya se usó.
         if (savedInstanceState == null) recibir(intent)
         setContent { TemaAC { RaizControl() } }

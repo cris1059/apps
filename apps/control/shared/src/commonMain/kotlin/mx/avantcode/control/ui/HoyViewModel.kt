@@ -2,6 +2,7 @@ package mx.avantcode.control.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +10,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mx.avantcode.control.jornada.BuzonEnlaces
 import mx.avantcode.control.jornada.CuerpoMarcar
+import mx.avantcode.control.jornada.FalloUbicacion
+import mx.avantcode.control.jornada.HOY_ACEPTA_AVISO_PRIMERO
+import mx.avantcode.control.jornada.HOY_SIN_JORNADA
+import mx.avantcode.control.jornada.HOY_SIN_JORNADA_DUENO
+import mx.avantcode.control.jornada.HOY_SIN_PERMISO_UBICACION
 import mx.avantcode.control.jornada.Hoy
+import mx.avantcode.control.jornada.Marcaje
 import mx.avantcode.control.jornada.JornadaApi
 import mx.avantcode.control.jornada.MetodoMarcaje
 import mx.avantcode.control.jornada.OpcionesUbicacion
@@ -21,6 +28,7 @@ import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.jornada.claveDelQR
 import mx.avantcode.control.jornada.estadoJornada
 import mx.avantcode.control.jornada.horaEn
+import mx.avantcode.control.sesion.EstadoControl
 import mx.avantcode.control.sesion.SesionControl
 import mx.avantcode.control.sesion.mensajeDe
 import mx.avantcode.core.common.AppError
@@ -38,6 +46,14 @@ data class HoyUi(
     val datos: Hoy? = null,
     /** Error al cargar sin datos previos (con datos, una recarga fallida no tapa la pantalla). */
     val errorCarga: String? = null,
+    /** Jalar para recargar en curso (la pantalla muestra su indicador). */
+    val recargando: Boolean = false,
+    /** Una recarga manual falló con datos en pantalla: se muestra encima de ellos y se limpia al recargar bien. */
+    val errorRecarga: String? = null,
+    /** El [aviso] es «sin permiso de ubicación»: la pantalla ofrece abrir los ajustes. */
+    val permisoNegado: Boolean = false,
+    /** La persona es dueña de la empresa (la web le explica distinto que no registra jornada). */
+    val esDueno: Boolean = false,
     val marcando: TipoMarcaje? = null,
     val paso: PasoMarcaje? = null,
     /** Resultado del último marcaje o error a mostrar. */
@@ -51,6 +67,16 @@ data class HoyUi(
     val cargadoEnMs: Long = 0,
 ) {
     val cargando: Boolean get() = datos == null && errorCarga == null
+
+    /** Por qué la persona no ve botones de marcaje cuando [Hoy.registraJornada] es falso. */
+    val textoSinJornada: String get() = if (esDueno) HOY_SIN_JORNADA_DUENO else HOY_SIN_JORNADA
+
+    /** Marcajes del día con el más reciente arriba, como la web. */
+    val registrosRecientesPrimero: List<Marcaje>
+        get() = datos?.let { d -> d.marcajes.ifEmpty { d.hoy } }.orEmpty().reversed()
+
+    /** Cambia el [aviso] (o lo quita) y apaga [permisoNegado]. */
+    fun conAviso(nuevo: TextoConTono?): HoyUi = copy(aviso = nuevo, permisoNegado = false)
 
     /** Botones de marcaje. «Solo kiosco»: salen hasta leer el QR (el servidor también lo exige). */
     val botones: List<TipoMarcaje>
@@ -85,8 +111,8 @@ data class HoyUi(
 
     private fun corriendo(): Boolean = datos?.resumen?.let { it.abierta && !it.enDescanso } == true
 
-    fun estado(ahoraMs: Long): TextoConTono? = datos?.let {
-        estadoJornada(it, if (corriendo()) ((ahoraMs - cargadoEnMs) / 60_000).toInt() else 0)
+    fun estado(ahoraMs: Long, de24: Boolean = true): TextoConTono? = datos?.let {
+        estadoJornada(it, if (corriendo()) ((ahoraMs - cargadoEnMs) / 60_000).toInt() else 0, de24)
     }
 
     fun horaServidor(ahoraMs: Long): String = datos?.let { horaEn(it.zona, ahoraMs + desfaseMs) }.orEmpty()
@@ -112,13 +138,16 @@ class HoyViewModel internal constructor(
     private val buzon: BuzonEnlaces,
     private val ahoraMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(HoyUi())
+    private val _ui = MutableStateFlow(
+        HoyUi(esDueno = (sesion.estado.value as? EstadoControl.Activa)?.perfil?.usuario?.rol == "dueno"),
+    )
     val ui: StateFlow<HoyUi> = _ui.asStateFlow()
 
     /** Enlace del kiosco que llegó de fuera (la pantalla pide el permiso y llama [usarEnlace]). */
     val enlacePendiente: StateFlow<String?> = buzon.qr
 
     private var cargando = false
+    private var trabajoCarga: Job? = null
 
     init {
         cargar()
@@ -128,7 +157,7 @@ class HoyViewModel internal constructor(
     fun cargar() {
         if (cargando) return
         cargando = true
-        viewModelScope.launch {
+        trabajoCarga = viewModelScope.launch {
             when (val r = api.hoy()) {
                 is Resultado.Exito -> {
                     val local = ahoraMs()
@@ -137,6 +166,7 @@ class HoyViewModel internal constructor(
                         it.copy(
                             datos = r.valor,
                             errorCarga = null,
+                            errorRecarga = null,
                             desfaseMs = servidor?.let { s -> s - local } ?: 0,
                             cargadoEnMs = local,
                         )
@@ -144,11 +174,29 @@ class HoyViewModel internal constructor(
                 }
                 is Resultado.Fallo -> {
                     sesion.manejarVencida(r.error)
-                    _ui.update { if (it.datos == null) it.copy(errorCarga = mensajeDe(r.error)) else it }
+                    _ui.update {
+                        when {
+                            it.datos == null -> it.copy(errorCarga = mensajeDe(r.error))
+                            // Solo una recarga que pidió la persona avisa del fallo; las automáticas son silenciosas.
+                            it.recargando -> it.copy(errorRecarga = mensajeDe(r.error))
+                            else -> it
+                        }
+                    }
                 }
             }
             cargando = false
         }
+    }
+
+    /**
+     * Jalar para recargar: regresa cuando termina la carga (SKIE la expone como `async`).
+     * Si falla con datos en pantalla, deja [HoyUi.errorRecarga].
+     */
+    suspend fun recargar() {
+        _ui.update { it.copy(recargando = true, errorRecarga = null) }
+        cargar()
+        trabajoCarga?.join()
+        _ui.update { it.copy(recargando = false) }
     }
 
     fun reintentar() {
@@ -158,13 +206,13 @@ class HoyViewModel internal constructor(
 
     fun aceptarAvisoUbicacion() {
         if (_ui.value.aceptandoAviso) return
-        _ui.update { it.copy(aceptandoAviso = true, aviso = null) }
+        _ui.update { it.conAviso(null).copy(aceptandoAviso = true) }
         viewModelScope.launch {
             when (val r = api.aceptarAvisoUbicacion()) {
                 is Resultado.Exito -> _ui.update { s -> s.copy(aceptandoAviso = false, datos = s.datos?.copy(aceptoUbicacion = true)) }
                 is Resultado.Fallo -> {
                     sesion.manejarVencida(r.error)
-                    _ui.update { it.copy(aceptandoAviso = false, aviso = TextoConTono(mensajeDe(r.error), Tono.ERROR)) }
+                    _ui.update { it.conAviso(TextoConTono(mensajeDe(r.error), Tono.ERROR)).copy(aceptandoAviso = false) }
                 }
             }
             cargar()
@@ -178,25 +226,36 @@ class HoyViewModel internal constructor(
         val clave = claveDelQR(texto)
         if (clave == null) {
             _ui.update {
-                it.copy(aviso = TextoConTono("Ese código no es de un kiosco de AvantCode Control. Apunta al QR que muestra la tableta de tu sucursal.", Tono.ERROR))
+                it.conAviso(TextoConTono("Ese código no es de un kiosco de AvantCode Control. Apunta al QR que muestra la tableta de tu sucursal.", Tono.ERROR))
             }
             return
         }
+        if (!avisoAceptado()) return
         usarClave(clave)
     }
 
-    /** Toma el enlace del kiosco que abrió la app. */
+    /** Toma el enlace del kiosco que abrió la app. Sin aceptar el aviso de ubicación se queda pendiente. */
     fun usarEnlace() {
-        if (_ui.value.datos == null) return
+        if (_ui.value.datos == null || !avisoAceptado()) return
         buzon.tomarQR()?.let(::usarClave)
     }
 
-    fun cancelarQR() = _ui.update { it.copy(qr = null, aviso = null) }
+    /** Antes de aceptar el aviso de ubicación nada marca: la pantalla ya lo muestra y aquí se explica por qué. */
+    private fun avisoAceptado(): Boolean {
+        if (_ui.value.datos?.aceptoUbicacion != false) return true
+        _ui.update { it.conAviso(TextoConTono(HOY_ACEPTA_AVISO_PRIMERO, Tono.INFO)) }
+        return false
+    }
 
-    fun descartarAviso() = _ui.update { it.copy(aviso = null) }
+    fun cancelarQR() = _ui.update { it.conAviso(null).copy(qr = null) }
 
-    /** Un error de la plataforma (permiso negado, lector de QR no disponible…). */
-    fun mostrarError(mensaje: String) = _ui.update { it.copy(aviso = TextoConTono(mensaje, Tono.ERROR)) }
+    fun descartarAviso() = _ui.update { it.conAviso(null) }
+
+    /** Un error de la plataforma (lector de QR no disponible…). */
+    fun mostrarError(mensaje: String) = _ui.update { it.conAviso(TextoConTono(mensaje, Tono.ERROR)) }
+
+    /** La persona negó el permiso de ubicación: mensaje con acceso a los ajustes ([HoyUi.permisoNegado]). */
+    fun permisoUbicacionNegado() = _ui.update { it.conAviso(TextoConTono(HOY_SIN_PERMISO_UBICACION, Tono.ERROR)).copy(permisoNegado = true) }
 
     private fun usarClave(clave: String) {
         val s = _ui.value.datos?.siguientes.orEmpty()
@@ -204,19 +263,19 @@ class HoyViewModel internal constructor(
         when {
             TipoMarcaje.ENTRADA in s -> marcarCon(TipoMarcaje.ENTRADA, clave)
             s.size == 1 -> marcarCon(s.single(), clave)
-            s.isEmpty() -> _ui.update { it.copy(qr = null, aviso = TextoConTono("Por hoy no tienes nada que registrar.", Tono.INFO)) }
-            else -> _ui.update { it.copy(aviso = TextoConTono("Código del kiosco leído: elige qué registrar.", Tono.INFO)) }
+            s.isEmpty() -> _ui.update { it.conAviso(TextoConTono("Por hoy no tienes nada que registrar.", Tono.INFO)).copy(qr = null) }
+            else -> _ui.update { it.conAviso(TextoConTono("Código del kiosco leído: elige qué registrar.", Tono.INFO)) }
         }
     }
 
     private fun marcarCon(tipo: TipoMarcaje, codigo: String?) {
         if (_ui.value.marcando != null) return
-        _ui.update { it.copy(marcando = tipo, paso = PasoMarcaje.UBICANDO, aviso = null) }
+        _ui.update { it.conAviso(null).copy(marcando = tipo, paso = PasoMarcaje.UBICANDO) }
         viewModelScope.launch {
             val lectura = when (val u = ubicacion.actual(if (codigo != null) OpcionesUbicacion.RAPIDA else OpcionesUbicacion.NORMAL)) {
                 is ResultadoUbicacion.Lista -> u.lectura
                 is ResultadoUbicacion.Fallo -> {
-                    terminar(TextoConTono(u.motivo.mensaje, Tono.ERROR))
+                    terminar(TextoConTono(u.motivo.mensaje, Tono.ERROR), permisoNegado = u.motivo == FalloUbicacion.SIN_PERMISO)
                     return@launch
                 }
             }
@@ -252,7 +311,8 @@ class HoyViewModel internal constructor(
         }
     }
 
-    private fun terminar(aviso: TextoConTono) = _ui.update { it.copy(marcando = null, paso = null, aviso = aviso) }
+    private fun terminar(aviso: TextoConTono, permisoNegado: Boolean = false) =
+        _ui.update { it.conAviso(aviso).copy(marcando = null, paso = null, permisoNegado = permisoNegado) }
 
     private companion object {
         /** Con estos códigos lo que muestra la pantalla ya no es cierto: se recarga el día. */

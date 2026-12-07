@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,7 +51,7 @@ private fun HolaContenido(nombreApp: String, estado: HolaUiState, alReintentar: 
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp)) {
-            Text(nombreApp, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(nombreApp, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Text("Ambiente: ${estado.ambiente}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.size(EspaciadoAC.s.dp))
             Surface(shape = RoundedCornerShape(RadiosAC.grande.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
