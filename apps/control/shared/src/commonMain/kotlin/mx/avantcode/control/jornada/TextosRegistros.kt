@@ -44,12 +44,14 @@ fun etiquetasJornada(j: JornadaDia): List<TextoConTono> = buildList {
     if (j.abierta) add(TextoConTono("En curso", Tono.INFO))
     if (j.sinSalida) add(TextoConTono("Sin salida", Tono.AVISO))
     if (j.resumen.fueraDeZona) add(TextoConTono("Fuera de zona", Tono.AVISO))
+    if (j.resumen.enRevision || j.marcajes.any { it.estado == ESTADO_REVISION }) add(TextoConTono("En revisión", Tono.AVISO))
 }
 
 /** Tono de la etiqueta de un marcaje. */
 fun tonoMarcaje(estado: String): Tono = when (estado) {
     "validado" -> Tono.OK
-    "fuera_de_zona" -> Tono.AVISO
+    ESTADO_RECHAZADO -> Tono.ERROR
+    "fuera_de_zona", ESTADO_REVISION, ESTADO_PENDIENTE -> Tono.AVISO
     else -> Tono.INFO
 }
 
@@ -122,3 +124,22 @@ fun tituloCorreccion(c: Correccion, de24: Boolean): String =
 /** Etiqueta del lápiz: «Corregir salida de las 5:30 p. m.». */
 fun etiquetaCorregir(m: Marcaje, de24: Boolean): String =
     "Corregir ${m.tipo.texto.lowercase()} de las ${formatoHora(m.horaLocal, de24)}"
+
+// ---------- Marcajes rechazados (C8) ----------
+
+const val ETIQUETA_RECHAZADO = "Rechazado"
+const val TITULO_RECHAZADOS = "Registros rechazados"
+const val RECHAZADO_NO_CUENTA = "No cuenta en tu jornada. Si es un error, pide una corrección con la hora correcta."
+const val BOTON_CORREGIR_RECHAZADO = "Pedir corrección"
+
+/** «Motivo: ubicación inválida», o `null` si quien lo rechazó no escribió ninguno. */
+fun textoMotivoRechazo(m: Marcaje): String? =
+    m.revision?.motivo?.trim()?.takeIf { it.isNotEmpty() }?.let { "Motivo: $it" }
+
+/** Etiqueta del botón de un rechazado: «Pedir corrección de la salida de las 5:30 p. m.». */
+fun etiquetaCorregirRechazado(m: Marcaje, de24: Boolean): String =
+    "Pedir corrección de ${m.tipo.texto.lowercase()} de las ${formatoHora(m.horaLocal, de24)}"
+
+/** Lo que dice un marcaje en la lista de rechazados: «Entrada · sáb 5 dic 9:00 a. m.». */
+fun tituloRechazado(m: Marcaje, de24: Boolean): String =
+    "${m.tipo.texto} · ${fechaCorta(m.fechaLocal)} ${formatoHora(m.horaLocal, de24)}"

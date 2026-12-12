@@ -25,7 +25,10 @@ class AlmacenSesion(
     private val _estado = MutableStateFlow(almacen.leer(clave)?.let { EstadoSesion.Activa(it) } ?: EstadoSesion.SinSesion)
     val estado: StateFlow<EstadoSesion> = _estado.asStateFlow()
 
-    override suspend fun tokenActual(): String? = (estado.value as? EstadoSesion.Activa)?.token
+    /** El token guardado, sin pasar por ninguna renovación. */
+    val token: String? get() = (estado.value as? EstadoSesion.Activa)?.token
+
+    override suspend fun tokenActual(): String? = token
 
     fun iniciar(token: String) {
         almacen.guardar(clave, token)

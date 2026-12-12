@@ -6,10 +6,22 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import mx.avantcode.control.jornada.BuzonEnlaces
+import mx.avantcode.control.jornada.ColaMarcajes
 import mx.avantcode.control.jornada.CuerpoMarcar
+import mx.avantcode.control.jornada.HOY_QR_SIN_CONEXION
+import mx.avantcode.control.jornada.LecturaUbicacion
+import mx.avantcode.control.jornada.MarcajePendiente
+import mx.avantcode.control.jornada.ZONA_EMPRESA
+import mx.avantcode.control.jornada.notaPendientes
+import mx.avantcode.control.jornada.textoGuardadoSinConexion
 import mx.avantcode.control.jornada.FalloUbicacion
 import mx.avantcode.control.jornada.HOY_ACEPTA_AVISO_PRIMERO
 import mx.avantcode.control.jornada.HOY_SIN_JORNADA
@@ -31,11 +43,14 @@ import mx.avantcode.control.jornada.horaEn
 import mx.avantcode.control.sesion.EstadoControl
 import mx.avantcode.control.sesion.SesionControl
 import mx.avantcode.control.sesion.mensajeDe
+import mx.avantcode.core.auth.AlmacenEnMemoria
 import mx.avantcode.core.common.AppError
 import mx.avantcode.core.common.Resultado
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 enum class PasoMarcaje(val texto: String) {
     UBICANDO("Obteniendo tu ubicación…"),
@@ -65,15 +80,30 @@ data class HoyUi(
     val desfaseMs: Long = 0,
     /** Hora del teléfono (ms) cuando llegaron [datos]. */
     val cargadoEnMs: Long = 0,
+    /** Marcajes hechos sin red que esperan en el teléfono (los de esta persona, en orden). */
+    val pendientes: List<MarcajePendiente> = emptyList(),
 ) {
     val cargando: Boolean get() = datos == null && errorCarga == null
 
     /** Por qué la persona no ve botones de marcaje cuando [Hoy.registraJornada] es falso. */
     val textoSinJornada: String get() = if (esDueno) HOY_SIN_JORNADA_DUENO else HOY_SIN_JORNADA
 
-    /** Marcajes del día con el más reciente arriba, como la web. */
+    /** Marcajes del día con el más reciente arriba, como la web. Los pendientes de enviar van primero. */
     val registrosRecientesPrimero: List<Marcaje>
-        get() = datos?.let { d -> d.marcajes.ifEmpty { d.hoy } }.orEmpty().reversed()
+        get() = (datos?.let { d -> d.marcajes.ifEmpty { d.hoy } }.orEmpty() + pendientes.mapIndexed { i, m -> m.comoMarcaje(i) }).reversed()
+
+    /** Rechazados de hoy (C8), el más reciente primero. No cuentan en la jornada: van en su propia lista. */
+    val rechazadosDeHoy: List<Marcaje> get() = datos?.rechazadosDeHoy.orEmpty().reversed()
+
+    /**
+     * Lo que sigue: lo del servidor o, si hay marcajes en la cola, lo que sigue al último de ellos
+     * (con una salida pendiente, el día ya terminó).
+     */
+    val siguientes: List<TipoMarcaje>
+        get() = pendientes.lastOrNull()?.let { siguientesTras(it.tipo) } ?: datos?.siguientes.orEmpty()
+
+    /** «1 registro pendiente de enviar…» mientras haya cola. */
+    val notaPendientes: String? get() = notaPendientes(pendientes.size)
 
     /** Cambia el [aviso] (o lo quita) y apaga [permisoNegado]. */
     fun conAviso(nuevo: TextoConTono?): HoyUi = copy(aviso = nuevo, permisoNegado = false)
@@ -84,16 +114,16 @@ data class HoyUi(
             val d = datos ?: return emptyList()
             if (!d.registraJornada || !d.aceptoUbicacion) return emptyList()
             if (d.metodoMarcaje == MetodoMarcaje.KIOSCO && qr == null) return emptyList()
-            return d.siguientes
+            return siguientes
         }
 
     fun esPrincipal(tipo: TipoMarcaje): Boolean =
-        tipo == TipoMarcaje.ENTRADA || tipo == TipoMarcaje.SALIDA || datos?.siguientes?.size == 1
+        tipo == TipoMarcaje.ENTRADA || tipo == TipoMarcaje.SALIDA || siguientes.size == 1
 
     val puedeEscanearQR: Boolean
         get() {
             val d = datos ?: return false
-            return d.registraJornada && d.aceptoUbicacion && d.siguientes.isNotEmpty() && qr == null &&
+            return d.registraJornada && d.aceptoUbicacion && siguientes.isNotEmpty() && qr == null &&
                 d.metodoMarcaje != MetodoMarcaje.APP && d.hayKiosco
         }
 
@@ -101,7 +131,7 @@ data class HoyUi(
     val notaKiosco: String?
         get() {
             val d = datos ?: return null
-            if (!d.aceptoUbicacion || d.metodoMarcaje != MetodoMarcaje.KIOSCO || qr != null || d.siguientes.isEmpty()) return null
+            if (!d.aceptoUbicacion || d.metodoMarcaje != MetodoMarcaje.KIOSCO || qr != null || siguientes.isEmpty()) return null
             return if (d.hayKiosco) {
                 "Tu empresa te pide marcar en el kiosco de tu sucursal: escanea su QR o usa tu número y tu PIN en la tableta."
             } else {
@@ -126,17 +156,29 @@ data class HoyUi(
     }
 }
 
+/** Lo que permite el servidor después de [tipo] (`SIGUIENTES` de `utils/jornada.js`); tras la salida, nada por hoy. */
+internal fun siguientesTras(tipo: TipoMarcaje): List<TipoMarcaje> = when (tipo) {
+    TipoMarcaje.ENTRADA, TipoMarcaje.FIN_DESCANSO -> listOf(TipoMarcaje.INICIO_DESCANSO, TipoMarcaje.SALIDA)
+    TipoMarcaje.INICIO_DESCANSO -> listOf(TipoMarcaje.FIN_DESCANSO)
+    TipoMarcaje.SALIDA -> emptyList()
+}
+
 /**
  * Pantalla Hoy: el día de la persona y sus marcajes con GPS o con el QR del kiosco.
  * La plataforma pide el permiso de ubicación antes de [marcar] / [alLeerQR]; aquí se usa [ProveedorUbicacion].
+ *
+ * Sin red, el marcaje con GPS se guarda en [cola] y se envía solo después (queda «en revisión»); el del QR no,
+ * porque el código caduca.
  */
-@OptIn(ExperimentalTime::class)
+@OptIn(ExperimentalTime::class, ExperimentalUuidApi::class)
 class HoyViewModel internal constructor(
     private val api: JornadaApi,
     private val sesion: SesionControl,
     private val ubicacion: ProveedorUbicacion,
     private val buzon: BuzonEnlaces,
     private val ahoraMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val cola: ColaMarcajes = ColaMarcajes(api, AlmacenEnMemoria()),
+    private val nuevoId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
     private val _ui = MutableStateFlow(
         HoyUi(esDueno = (sesion.estado.value as? EstadoControl.Activa)?.perfil?.usuario?.rol == "dueno"),
@@ -150,14 +192,24 @@ class HoyViewModel internal constructor(
     private var trabajoCarga: Job? = null
 
     init {
+        cola.pendientes.onEach { _ -> _ui.update { it.copy(pendientes = pendientesPropios()) } }.launchIn(viewModelScope)
+        // La cola se envió (aquí, al volver la red o al abrir la app): se muestra el resultado y se recarga el día.
+        cola.aviso.filterNotNull().onEach { aviso ->
+            cola.descartarAviso()
+            _ui.update { it.conAviso(aviso) }
+            cargar()
+        }.launchIn(viewModelScope)
         cargar()
     }
 
-    /** Carga o recarga el día (al entrar, al volver a la app y cada minuto). */
+    private fun pendientesPropios(): List<MarcajePendiente> = sesion.idUsuario?.let(cola::de).orEmpty()
+
+    /** Carga o recarga el día (al entrar, al volver a la app y cada minuto). Antes, envía lo que haya en la cola. */
     fun cargar() {
         if (cargando) return
         cargando = true
         trabajoCarga = viewModelScope.launch {
+            enviarCola()
             when (val r = api.hoy()) {
                 is Resultado.Exito -> {
                     val local = ahoraMs()
@@ -258,7 +310,7 @@ class HoyViewModel internal constructor(
     fun permisoUbicacionNegado() = _ui.update { it.conAviso(TextoConTono(HOY_SIN_PERMISO_UBICACION, Tono.ERROR)).copy(permisoNegado = true) }
 
     private fun usarClave(clave: String) {
-        val s = _ui.value.datos?.siguientes.orEmpty()
+        val s = _ui.value.siguientes
         _ui.update { it.copy(qr = clave) }
         when {
             TipoMarcaje.ENTRADA in s -> marcarCon(TipoMarcaje.ENTRADA, clave)
@@ -280,13 +332,27 @@ class HoyViewModel internal constructor(
                 }
             }
             _ui.update { it.copy(paso = PasoMarcaje.GUARDANDO) }
+            val idCliente = nuevoId()
+            val hora = Instant.fromEpochMilliseconds(ahoraMs())
+            // Con marcajes en la cola, primero van ellos (el servidor los acepta solo en orden).
+            if (enviarCola() > 0) {
+                if (codigo == null) {
+                    encolar(tipo, lectura, idCliente, hora)
+                } else {
+                    _ui.update { it.copy(qr = null) }
+                    terminar(TextoConTono(HOY_QR_SIN_CONEXION, Tono.ERROR))
+                }
+                return@launch
+            }
             val cuerpo = CuerpoMarcar(
                 tipo = tipo,
                 latitud = lectura.latitud,
                 longitud = lectura.longitud,
                 precision = lectura.precision,
-                horaDispositivo = Clock.System.now().toString(),
+                horaDispositivo = hora.toString(),
                 qr = codigo,
+                idCliente = idCliente,
+                ubicacionSimulada = if (lectura.simulada) true else null,
             )
             when (val r = api.marcar(cuerpo)) {
                 is Resultado.Exito -> {
@@ -300,6 +366,12 @@ class HoyViewModel internal constructor(
                     terminar(TextoConTono(r.valor.mensaje, tono))
                     cargar()
                 }
+                // Sin red: el de GPS se guarda para después (mismo id_cliente: si sí llegó, el servidor no lo duplica).
+                is Resultado.Fallo if r.error == AppError.SinConexion && codigo == null -> encolar(tipo, lectura, idCliente, hora)
+                is Resultado.Fallo if r.error == AppError.SinConexion -> {
+                    _ui.update { it.copy(qr = null) }
+                    terminar(TextoConTono(HOY_QR_SIN_CONEXION, Tono.ERROR))
+                }
                 is Resultado.Fallo -> {
                     sesion.manejarVencida(r.error)
                     val codigoError = (r.error as? AppError.Servidor)?.codigo
@@ -309,6 +381,36 @@ class HoyViewModel internal constructor(
                 }
             }
         }
+    }
+
+    /** Envía la cola de esta persona (si hay). Devuelve cuántos quedan sin enviar. */
+    private suspend fun enviarCola(): Int {
+        val id = sesion.idUsuario ?: return 0
+        if (cola.de(id).isEmpty()) return 0
+        return cola.enviar(id).quedan
+    }
+
+    private fun encolar(tipo: TipoMarcaje, lectura: LecturaUbicacion, idCliente: String, hora: Instant) {
+        val id = sesion.idUsuario ?: return terminar(TextoConTono(mensajeDe(AppError.SinConexion), Tono.ERROR))
+        val local = hora.toLocalDateTime(runCatching { TimeZone.of(_ui.value.datos?.zona ?: ZONA_EMPRESA) }.getOrDefault(TimeZone.of(ZONA_EMPRESA)))
+        val horaLocal = "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
+        cola.agregar(
+            MarcajePendiente(
+                idCliente = idCliente,
+                idUsuario = id,
+                tipo = tipo,
+                latitud = lectura.latitud,
+                longitud = lectura.longitud,
+                precision = lectura.precision,
+                horaDispositivo = hora.toString(),
+                horaLocal = horaLocal,
+                fechaLocal = local.date.toString(),
+                simulada = lectura.simulada,
+            ),
+        )
+        terminar(TextoConTono(textoGuardadoSinConexion(tipo, horaLocal), Tono.AVISO))
+        // El aviso «quedó guardado» ya explica la falta de señal: el error rojo de la recarga sobra.
+        _ui.update { it.copy(errorRecarga = null) }
     }
 
     private fun terminar(aviso: TextoConTono, permisoNegado: Boolean = false) =

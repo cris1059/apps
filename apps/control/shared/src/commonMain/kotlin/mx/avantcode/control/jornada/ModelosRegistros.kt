@@ -10,6 +10,8 @@ data class MisRegistros(
     val hasta: String,
     /** De la más reciente a la más antigua. */
     val jornadas: List<JornadaDia> = emptyList(),
+    /** Marcajes rechazados por quien administra en el rango (C8), del más reciente al más antiguo. No cuentan en las jornadas. */
+    val rechazados: List<Marcaje> = emptyList(),
 )
 
 /** Una jornada: empieza en una entrada y termina en la salida (puede cruzar medianoche). */

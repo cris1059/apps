@@ -27,16 +27,13 @@ extension Color {
     static let acExito = Color(argb: ColoresAC.shared.exito)
     static let acError = Color(argb: ColoresAC.shared.error)
     static let acAviso = Color(argb: ColoresAC.shared.aviso)
-    static let acExitoTexto = Color(argb: ColoresAC.shared.exitoTexto)
-    static let acErrorTexto = Color(argb: ColoresAC.shared.errorTexto)
-    static let acAvisoTexto = Color(argb: ColoresAC.shared.avisoTexto)
+    static let acExitoFondo = Color(argb: ColoresAC.shared.exitoFondo)
+    static let acErrorFondo = Color(argb: ColoresAC.shared.errorFondo)
+    static let acAvisoFondo = Color(argb: ColoresAC.shared.avisoFondo)
 }
 
 /// Opacidades de `OpacidadesAC`.
 enum Opacidad {
-    static let fondoExito = Double(OpacidadesAC.shared.fondoExito)
-    static let fondoAviso = Double(OpacidadesAC.shared.fondoAviso)
-    static let fondoError = Double(OpacidadesAC.shared.fondoError)
     static let superficieTenue = Double(OpacidadesAC.shared.superficieTenue)
     static let botonTenue = Double(OpacidadesAC.shared.botonTenue)
     static let deshabilitado = Double(OpacidadesAC.shared.deshabilitado)
@@ -53,8 +50,17 @@ enum Espacio {
 }
 
 enum Radio {
+    static let chico = CGFloat(RadiosAC.shared.chico)
     static let medio = CGFloat(RadiosAC.shared.medio)
     static let grande = CGFloat(RadiosAC.shared.grande)
+    static let extra = CGFloat(RadiosAC.shared.extra)
+}
+
+/// Alturas de `AlturasAC`.
+enum Altura {
+    static let boton = CGFloat(AlturasAC.shared.boton)
+    static let botonGrande = CGFloat(AlturasAC.shared.botonGrande)
+    static let tactil = CGFloat(AlturasAC.shared.tactilIos)
 }
 
 /// Tipografía de la marca: Inter (texto) e Inter Tight (títulos), registradas con `UIAppFonts`.

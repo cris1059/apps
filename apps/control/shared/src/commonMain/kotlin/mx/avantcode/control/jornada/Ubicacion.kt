@@ -1,7 +1,13 @@
 package mx.avantcode.control.jornada
 
 /** Una lectura del GPS: grados y precisión en metros. */
-data class LecturaUbicacion(val latitud: Double, val longitud: Double, val precision: Double?)
+data class LecturaUbicacion(
+    val latitud: Double,
+    val longitud: Double,
+    val precision: Double?,
+    /** El sistema avisó que la lectura viene de una app de GPS falso (Android `isMock`, iOS `isSimulatedBySoftware`). */
+    val simulada: Boolean = false,
+)
 
 /** Por qué no se pudo obtener la ubicación. */
 enum class FalloUbicacion(val mensaje: String) {

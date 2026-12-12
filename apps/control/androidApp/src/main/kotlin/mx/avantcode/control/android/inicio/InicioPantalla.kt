@@ -151,7 +151,11 @@ fun InicioPantalla(perfil: Perfil, alCambiarContrasena: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp),
                 ) {
                     when (pestana) {
-                        Pestana.HOY -> HoyContenido(nombre = perfil.usuario.nombre.substringBefore(' '), vm = hoy)
+                        Pestana.HOY -> HoyContenido(nombre = perfil.usuario.nombre.substringBefore(' '), vm = hoy) { rechazado ->
+                            // «Pedir corrección» de un rechazado: abre la hoja de Registros con ese marcaje.
+                            registros.abrirCorreccion(rechazado)
+                            pestana = Pestana.REGISTROS
+                        }
                         Pestana.REGISTROS -> RegistrosContenido(registros)
                         Pestana.AVISOS -> AvisosContenido(avisos) { destino ->
                             pestana = if (destino == DestinoAviso.Registros) Pestana.REGISTROS else Pestana.HOY

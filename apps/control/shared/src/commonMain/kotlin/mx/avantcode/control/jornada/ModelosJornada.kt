@@ -45,7 +45,12 @@ data class Hoy(
     /** Marcajes con fecha de hoy. */
     val hoy: List<Marcaje> = emptyList(),
     val resumen: Resumen? = null,
-)
+    /** Rechazados por quien administra (C8): no cuentan en la jornada y no vienen en [marcajes]. Pueden ser de ayer. */
+    val rechazados: List<Marcaje> = emptyList(),
+) {
+    /** Los rechazados con fecha de hoy, para mostrarlos con los registros del día. */
+    val rechazadosDeHoy: List<Marcaje> get() = rechazados.filter { it.fechaLocal == fecha }
+}
 
 @Serializable
 data class JornadaTerminada(val entrada: String, val salida: String, val minutos: Int)
@@ -76,7 +81,10 @@ data class Marcaje(
     val hora: String,
     @SerialName("hora_local") val horaLocal: String,
     @SerialName("fecha_local") val fechaLocal: String,
-    /** registrado · validado · fuera_de_zona · corregido · sincronizado_tarde */
+    /**
+     * registrado · validado · fuera_de_zona · corregido · sincronizado_tarde · revision (sin conexión, C3) · rechazado (C8).
+     * En la app, [ESTADO_PENDIENTE] es un marcaje que sigue en la cola del teléfono.
+     */
     val estado: String,
     val metodo: String,
     val latitud: Double? = null,
@@ -85,7 +93,41 @@ data class Marcaje(
     val distancia: Double? = null,
     val lugar: String? = null,
     val aproximada: Boolean = false,
+    /** en_linea · sin_conexion (se marcó sin señal y llegó después). */
+    val origen: String = ORIGEN_EN_LINEA,
+    /** Sin conexión: cuándo lo recibió el servidor (ISO). [hora] es la del teléfono al marcar. */
+    val recibido: String? = null,
+    @SerialName("ubicacion_simulada") val ubicacionSimulada: Boolean = false,
+    @SerialName("id_cliente") val idCliente: String? = null,
+    @SerialName("id_usuario") val idUsuario: Int? = null,
+    /** Lo que decidió quien revisó un marcaje «en revisión» (C8); `null` si nadie lo ha revisado. */
+    val revision: RevisionMarcaje? = null,
+) {
+    val sinConexion: Boolean get() = origen == ORIGEN_SIN_CONEXION
+
+    /** Quien administra lo rechazó: no cuenta en la jornada y se muestra aparte, con su motivo. */
+    val rechazado: Boolean get() = estado == ESTADO_RECHAZADO || revision?.resultado == "rechazado"
+}
+
+/** `revision` de un marcaje (C8): `resultado` es `validado` o `rechazado`; [motivo] solo al rechazar. */
+@Serializable
+data class RevisionMarcaje(
+    val resultado: String,
+    val en: String? = null,
+    val motivo: String? = null,
 )
+
+/** Estado de un marcaje que quien administra rechazó (C8). */
+const val ESTADO_RECHAZADO = "rechazado"
+
+const val ORIGEN_EN_LINEA = "en_linea"
+const val ORIGEN_SIN_CONEXION = "sin_conexion"
+
+/** Estado del servidor para un marcaje sin conexión aceptado (decisión P7). */
+const val ESTADO_REVISION = "revision"
+
+/** Estado solo de la app: el marcaje sigue en la cola del teléfono, aún sin enviar. */
+const val ESTADO_PENDIENTE = "pendiente"
 
 /** Resumen de la jornada (las claves vienen en camelCase desde `utils/jornada.js`). */
 @Serializable
@@ -96,6 +138,8 @@ data class Resumen(
     val minutosDescanso: Int = 0,
     val enDescanso: Boolean = false,
     val fueraDeZona: Boolean = false,
+    /** Algún marcaje hecho sin conexión que espera revisión. */
+    val enRevision: Boolean = false,
     /** Jornada sin salida y dentro de la ventana de 20 h. */
     val abierta: Boolean = false,
 )
@@ -128,6 +172,12 @@ internal data class CuerpoMarcar(
     val precision: Double?,
     @SerialName("hora_dispositivo") val horaDispositivo: String?,
     val qr: String?,
-    /** Siempre «celular»: la app nativa usa el GPS del teléfono. Se envía aunque sea el valor por omisión. */
-    @EncodeDefault val equipo: String = "celular",
+    /** UUID del marcaje: un reintento (o el envío desde la cola) reusa el mismo y el servidor no duplica (C2). */
+    @SerialName("id_cliente") val idCliente: String? = null,
+    /** `sin_conexion` al enviar desde la cola; en línea no se manda (el servidor asume `en_linea`). */
+    val origen: String? = null,
+    /** Solo se manda cuando el teléfono detectó una app de GPS falso (B3). */
+    @SerialName("ubicacion_simulada") val ubicacionSimulada: Boolean? = null,
+    /** Siempre «app»: así el servidor guarda `metodo = 'app'` (B2) y la ubicación como exacta. Se envía aunque sea el valor por omisión. */
+    @EncodeDefault val equipo: String = "app",
 )

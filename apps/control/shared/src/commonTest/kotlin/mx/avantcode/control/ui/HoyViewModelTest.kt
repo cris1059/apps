@@ -130,7 +130,10 @@ class HoyViewModelTest {
         val cuerpo = s.cuerpos("jornada/marcar").single()
         assertTrue(cuerpo.contains("\"tipo\":\"entrada\""))
         assertTrue(cuerpo.contains("\"latitud\":19.43"))
-        assertTrue(cuerpo.contains("\"equipo\":\"celular\""))
+        assertTrue(cuerpo.contains("\"equipo\":\"app\""), "B2: la app nativa manda equipo «app»")
+        assertTrue(Regex("\"id_cliente\":\"[0-9a-f-]{36}\"").containsMatchIn(cuerpo), "C2: cada marcaje lleva su UUID")
+        assertFalse(cuerpo.contains("\"origen\""), "en línea no se manda el origen")
+        assertFalse(cuerpo.contains("ubicacion_simulada"), "sin GPS falso no se manda")
         assertFalse(cuerpo.contains("\"qr\""), "sin QR no se manda el campo")
         assertEquals(2, s.cuerpos("jornada/hoy").size, "recarga el día después de marcar")
     }

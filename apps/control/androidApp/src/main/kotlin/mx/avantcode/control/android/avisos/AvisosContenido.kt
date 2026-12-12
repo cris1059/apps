@@ -54,6 +54,7 @@ import mx.avantcode.control.avisos.DestinoAviso
 import mx.avantcode.control.jornada.TextoConTono
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.ui.AvisosViewModel
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 
 /** Pestaña Avisos (SP-04). [alIr] cambia de pestaña cuando el aviso lleva a Hoy o a Registros. */
@@ -119,7 +120,7 @@ fun AvisosContenido(vm: AvisosViewModel, alIr: (DestinoAviso) -> Unit) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = AlturasAC.tactilAndroid.dp)
                         .toggleable(
                             value = t.activo,
                             enabled = ui.guardando == null,

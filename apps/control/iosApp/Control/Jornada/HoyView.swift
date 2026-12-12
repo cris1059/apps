@@ -5,6 +5,8 @@ import ControlKit
 /// Toda la lógica está en `HoyViewModel` (compartido con Android).
 struct HoyView: View {
     let nombre: String
+    /// «Pedir corrección» de un rechazado: Inicio abre la hoja de Registros con ese marcaje.
+    var alCorregirRechazado: (Marcaje) -> Void = { _ in }
     @StateObject private var p = Pantalla(ControlViewModels.shared.hoy()) { $0.ui }
     @StateObject private var enlace = ObservadoOpcional(ControlViewModels.shared.buzon().qr)
     @StateObject private var permiso = PermisoUbicacion()
@@ -159,6 +161,14 @@ struct HoyView: View {
                     }
                 }
             }
+            // Rechazados por quien administra (C8): no cuentan en la jornada; se puede pedir una corrección.
+            if !ui.rechazadosDeHoy.isEmpty { ListaRechazados(rechazados: ui.rechazadosDeHoy, alCorregir: alCorregirRechazado) }
+            // Marcajes hechos sin red que esperan en el teléfono (se envían solos al volver la señal).
+            if let pendientes = ui.notaPendientes {
+                Label(pendientes, systemImage: "icloud.slash")
+                    .font(.ac(.footnote, .semibold))
+                    .foregroundStyle(Color.acTexto3)
+            }
             Text(TextosHoyKt.HOY_NOTA_REGISTROS).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
         }
     }
@@ -192,7 +202,7 @@ private struct BotonMarcar: View {
                 else if let icono { Image(systemName: icono) }
                 Text(texto).font(.ac(.body, .semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, minHeight: Altura.boton)
         }
         .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
         .background(principal ? Color.acNegro : Color.clear, in: Capsule())

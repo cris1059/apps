@@ -47,6 +47,7 @@ import mx.avantcode.control.sesion.TEXTO_OLVIDE_EQUIPO
 import mx.avantcode.control.sesion.TITULO_ENTRAR
 import mx.avantcode.control.sesion.TITULO_OLVIDE
 import mx.avantcode.control.ui.EntrarViewModel
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,7 +95,7 @@ private fun HojaOlvide(alCerrar: () -> Unit) {
             OutlinedButton(
                 onClick = { navegador.openUri("mailto:$CORREO_CONTACTO") },
                 shape = RoundedCornerShape(RadiosAC.pastilla.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
             ) { Text(BOTON_ESCRIBIR_CONTACTO) }
             BotonPrincipal(BOTON_VOLVER_ENTRAR, alCerrar)
         }

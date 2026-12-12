@@ -64,7 +64,7 @@ class ContrasenaViewModelTest {
         assertFalse(vm.ui.value.pideActual)
         vm.llenar(actual = null)
         vm.guardar()
-        assertEquals("""{"nueva":"Tlacuache7Verde"}""", s.cuerpos("cuenta/contrasena").single())
+        assertEquals("""{"nueva":"Tlacuache7Verde","cliente":"app"}""", s.cuerpos("cuenta/contrasena").single())
         assertEquals(TEXTO_CONTRASENA_CREADA, vm.ui.value.aviso)
     }
 

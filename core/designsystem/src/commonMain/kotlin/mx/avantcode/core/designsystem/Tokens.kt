@@ -20,21 +20,18 @@ object ColoresAC {
     const val gris200: Long = 0xFFE3E3E3
     const val gris300: Long = 0xFFD2D2D2
 
-    // Estados de las apps (la web tiene otros en control.css; cuál manda está en P11 de ESTADO.md)
-    const val exito: Long = 0xFF1F9D55
-    const val error: Long = 0xFFD93025
-    const val aviso: Long = 0xFFE8A317
-    // Texto sobre el fondo tenue de cada estado (contraste AA)
-    const val exitoTexto: Long = 0xFF14663A
-    const val avisoTexto: Long = 0xFF6B4A00
-    const val errorTexto: Long = 0xFF9C1C13
+    // Estados: los de la web (`control.css`, decisión P11). Texto sobre su fondo claro, contraste AA (≥ 5,5:1).
+    // Cada texto también sirve de color sólido (indicadores, borde de campo con error) y se lee sobre blanco (≥ 6,5:1).
+    const val exito: Long = 0xFF0B655D       // `.ctl-ok`
+    const val exitoFondo: Long = 0xFFE6F5F2
+    const val error: Long = 0xFFB42318       // `.ctl-aviso`
+    const val errorFondo: Long = 0xFFFDECEA
+    const val aviso: Long = 0xFF8A5A00       // `.ctl-aviso--suave`
+    const val avisoFondo: Long = 0xFFFFF6E0
 }
 
 /** Opacidades (0–1) que se aplican sobre un color de `ColoresAC`. */
 object OpacidadesAC {
-    const val fondoExito = 0.12f     // sobre `exito`
-    const val fondoAviso = 0.18f     // sobre `aviso`
-    const val fondoError = 0.10f     // sobre `error`
     const val superficieTenue = 0.05f // sobre `texto`: campo o tarjeta tenue (kiosco)
     const val botonTenue = 0.06f      // sobre `texto`: botón secundario tenue (kiosco)
     const val deshabilitado = 0.4f    // control deshabilitado (botón principal, marcar)
@@ -52,12 +49,24 @@ object EspaciadoAC {
     const val xxl = 32
 }
 
-/** Radios de esquina en dp / pt. */
+/**
+ * Radios de esquina en dp / pt: la escala de la web (`--ac-radio-sm` 12, `--ac-radio` 20, `--ac-radio-lg` 24, `--ac-radio-xl` 32).
+ * Campos, avisos y teclas: `chico`. Tarjetas y panel: `grande` (como `.card`). Botones y etiquetas: `pastilla`.
+ */
 object RadiosAC {
-    const val chico = 8
-    const val medio = 12
-    const val grande = 20
+    const val chico = 12
+    const val medio = 20
+    const val grande = 24
+    const val extra = 32
     const val pastilla = 999
+}
+
+/** Alturas mínimas en dp / pt. */
+object AlturasAC {
+    const val boton = 52          // botón estándar (principal y secundario)
+    const val botonGrande = 64    // kiosco: teclado numérico y acciones a distancia
+    const val tactilIos = 44      // mínimo táctil en iOS (filas, íconos)
+    const val tactilAndroid = 48  // mínimo táctil en Android (filas, íconos)
 }
 
 /** Familia tipográfica de la web: Inter Tight (títulos) / Inter (texto); en apps se usa la del sistema hasta empaquetarla. */

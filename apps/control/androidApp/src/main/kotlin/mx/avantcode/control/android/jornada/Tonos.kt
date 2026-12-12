@@ -18,15 +18,14 @@ import mx.avantcode.control.jornada.TextoConTono
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
-import mx.avantcode.core.designsystem.OpacidadesAC
 import mx.avantcode.core.designsystem.RadiosAC
 
 /* Etiquetas y mensajes con tono (éxito, aviso, error, información): Hoy, Registros y Avisos. */
 
 internal fun colores(tono: Tono): Pair<Color, Color> = when (tono) {
-    Tono.OK -> Color(ColoresAC.exito).copy(alpha = OpacidadesAC.fondoExito) to Color(ColoresAC.exitoTexto)
-    Tono.AVISO -> Color(ColoresAC.aviso).copy(alpha = OpacidadesAC.fondoAviso) to Color(ColoresAC.avisoTexto)
-    Tono.ERROR -> Color(ColoresAC.error).copy(alpha = OpacidadesAC.fondoError) to Color(ColoresAC.errorTexto)
+    Tono.OK -> Color(ColoresAC.exitoFondo) to Color(ColoresAC.exito)
+    Tono.AVISO -> Color(ColoresAC.avisoFondo) to Color(ColoresAC.aviso)
+    Tono.ERROR -> Color(ColoresAC.errorFondo) to Color(ColoresAC.error)
     Tono.INFO -> Color(ColoresAC.gris150) to Color(ColoresAC.texto2)
 }
 
@@ -48,7 +47,7 @@ internal fun Etiqueta(t: TextoConTono) {
 @Composable
 internal fun Aviso(t: TextoConTono) {
     val (fondo, texto) = colores(t.tono)
-    Surface(color = fondo, shape = RoundedCornerShape(RadiosAC.medio.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = fondo, shape = RoundedCornerShape(RadiosAC.chico.dp), modifier = Modifier.fillMaxWidth()) {
         Text(
             t.texto,
             color = texto,

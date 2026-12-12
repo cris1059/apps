@@ -114,6 +114,7 @@ import mx.avantcode.control.sesion.MARCA_CONTROL
 import mx.avantcode.control.ui.KioscoUi
 import mx.avantcode.control.ui.KioscoViewModel
 import mx.avantcode.control.ui.PasoKiosco
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.OpacidadesAC
@@ -245,7 +246,7 @@ private fun Encabezado(ui: KioscoUi, vm: KioscoViewModel, estiloHora: TextStyle,
             Modifier
                 .clip(RoundedCornerShape(RadiosAC.pastilla.dp))
                 .combinedClickable(role = Role.Button, onClick = {}, onLongClick = alSalir, onLongClickLabel = KIOSCO_SALIR_ACCION)
-                .heightIn(min = 48.dp)
+                .heightIn(min = AlturasAC.tactilAndroid.dp)
                 .padding(horizontal = EspaciadoAC.m.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -308,7 +309,7 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
             }
             ui.siguientes.forEach { t ->
                 val principal = t == TipoMarcaje.ENTRADA || t == TipoMarcaje.SALIDA
-                val mod = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                val mod = Modifier.fillMaxWidth().heightIn(min = AlturasAC.botonGrande.dp)
                 val texto: @Composable () -> Unit = {
                     if (ui.ocupado) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(t.accion, style = MaterialTheme.typography.titleMedium)
                 }
@@ -319,7 +320,7 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
         }
         PasoKiosco.LISTO -> {
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ui.mensaje?.let { Aviso(it) } }
-            OutlinedButton(onClick = vm::reiniciar, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(KIOSCO_BOTON_LISTO) }
+            OutlinedButton(onClick = vm::reiniciar, modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) { Text(KIOSCO_BOTON_LISTO) }
         }
         PasoKiosco.NUMERO, PasoKiosco.PIN -> {
             Column(verticalArrangement = Arrangement.spacedBy(EspaciadoAC.xs.dp)) {
@@ -328,8 +329,8 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 64.dp)
-                        .clip(RoundedCornerShape(RadiosAC.medio.dp))
+                        .heightIn(min = AlturasAC.botonGrande.dp)
+                        .clip(RoundedCornerShape(RadiosAC.chico.dp))
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.superficieTenue))
                         .padding(horizontal = EspaciadoAC.l.dp, vertical = EspaciadoAC.s.dp)
                         .clearAndSetSemantics {
@@ -343,13 +344,13 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
             ui.mensaje?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Aviso(it) } }
             Teclado(alDigito = vm::digito, alBorrar = vm::borrar)
             if (ui.paso == PasoKiosco.NUMERO) {
-                Button(onClick = vm::continuar, enabled = ui.numero.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Button(onClick = vm::continuar, enabled = ui.numero.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) {
                     Text(KIOSCO_BOTON_CONTINUAR, style = MaterialTheme.typography.titleMedium)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp)) {
-                    OutlinedButton(onClick = vm::reiniciar, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(KIOSCO_BOTON_VOLVER) }
-                    Button(onClick = vm::entrar, enabled = ui.puedeEntrar, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                    OutlinedButton(onClick = vm::reiniciar, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) { Text(KIOSCO_BOTON_VOLVER) }
+                    Button(onClick = vm::entrar, enabled = ui.puedeEntrar, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) {
                         if (ui.ocupado) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(BOTON_ENTRAR, style = MaterialTheme.typography.titleMedium)
                     }
                 }
@@ -372,19 +373,19 @@ private fun Teclado(alDigito: (Char) -> Unit, alBorrar: () -> Unit) {
         teclas.chunked(3).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp)) {
                 fila.forEach { t ->
-                    val mod = Modifier.weight(1f).heightIn(min = 60.dp)
+                    val mod = Modifier.weight(1f).heightIn(min = AlturasAC.botonGrande.dp)
                     when (t) {
                         "" -> Spacer(mod)
                         "⌫" -> Button(
                             onClick = alBorrar,
                             modifier = mod,
-                            shape = RoundedCornerShape(RadiosAC.medio.dp),
+                            shape = RoundedCornerShape(RadiosAC.chico.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.botonTenue), contentColor = MaterialTheme.colorScheme.onSurface),
                         ) { Icon(Icons.Outlined.Clear, contentDescription = KIOSCO_BOTON_BORRAR) }
                         else -> Button(
                             onClick = { alDigito(t[0]) },
                             modifier = mod,
-                            shape = RoundedCornerShape(RadiosAC.medio.dp),
+                            shape = RoundedCornerShape(RadiosAC.chico.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.botonTenue), contentColor = MaterialTheme.colorScheme.onSurface),
                         ) { Text(t, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
                     }

@@ -4,7 +4,8 @@ import ControlKit
 /// Pestaña Registros (SP-04): jornadas por periodos de 14 días, correcciones y «Pedir una corrección».
 /// Toda la lógica está en `RegistrosViewModel` (compartido con Android).
 struct RegistrosView: View {
-    @StateObject private var p = Pantalla(ControlViewModels.shared.registros()) { $0.ui }
+    /// Lo crea `InicioView`: así Hoy puede abrir la hoja de corrección de un marcaje rechazado.
+    @ObservedObject var p: Pantalla<RegistrosViewModel, RegistrosUi>
     @Environment(\.scenePhase) private var fase
 
     var body: some View {
@@ -15,14 +16,14 @@ struct RegistrosView: View {
                 if let aviso = ui.aviso { AvisoTono(t: aviso) }
 
                 HStack {
-                    Button { p.vm.anterior() } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                    Button { p.vm.anterior() } label: { Image(systemName: "chevron.left").frame(width: Altura.tactil, height: Altura.tactil) }
                         .accessibilityLabel(TextosRegistrosKt.PERIODO_ANTERIOR)
                     VStack(spacing: 2) {
                         Text(ui.rango).font(.ac(.body, .semibold))
                         if let r = ui.resumenPeriodo { Text(r).font(.ac(.footnote)).foregroundStyle(Color.acTexto3) }
                     }
                     .frame(maxWidth: .infinity)
-                    Button { p.vm.siguiente() } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                    Button { p.vm.siguiente() } label: { Image(systemName: "chevron.right").frame(width: Altura.tactil, height: Altura.tactil) }
                         .disabled(ui.enHoy)
                         .accessibilityLabel(TextosRegistrosKt.PERIODO_SIGUIENTE)
                 }
@@ -49,6 +50,8 @@ struct RegistrosView: View {
                             TarjetaJornada(j: j) { p.vm.abrirCorreccion(marcaje: $0) }
                         }
                     }
+                    // Rechazados por quien administra (C8): fuera de las jornadas, con su motivo y la acción de corregir.
+                    if !datos.rechazados.isEmpty { ListaRechazados(rechazados: datos.rechazados) { p.vm.abrirCorreccion(marcaje: $0) } }
                 } else if let error = ui.errorCarga {
                     AvisoTono(t: TextoConTono(texto: error, tono: .error))
                     BotonReintentar(alPulsar: p.vm.reintentar)
@@ -107,7 +110,7 @@ private struct TarjetaJornada: View {
                 Registro(m: m) {
                     // Más de 31 días: el servidor ya no acepta la corrección, así que no se ofrece.
                     if TextosRegistrosKt.esCorregible(m: m, ahoraMs: Int64(Date().timeIntervalSince1970 * 1000)) {
-                        Button { alCorregir(m) } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
+                        Button { alCorregir(m) } label: { Image(systemName: "pencil").frame(width: Altura.tactil, height: Altura.tactil) }
                             .foregroundStyle(Color.acTexto3)
                             .accessibilityLabel(TextosRegistrosKt.etiquetaCorregir(m: m, de24: usa24Horas))
                     }

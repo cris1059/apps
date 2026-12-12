@@ -58,7 +58,7 @@ private val TipografiaAC: Typography = Typography().let { base ->
     )
 }
 
-/** Material 3 con los tokens de AvantCode. Modo oscuro llega con el diseño de SP-02. */
+/** Material 3 con los tokens de AvantCode. Solo tema claro en la beta (decisión P11): no sigue el modo oscuro del sistema. */
 @Composable
 fun TemaAC(contenido: @Composable () -> Unit) {
     MaterialTheme(
@@ -74,6 +74,9 @@ fun TemaAC(contenido: @Composable () -> Unit) {
             onSurfaceVariant = c(ColoresAC.texto3),
             outline = c(ColoresAC.gris300),
             error = c(ColoresAC.error),
+            onError = c(ColoresAC.blanco),
+            errorContainer = c(ColoresAC.errorFondo),
+            onErrorContainer = c(ColoresAC.error),
         ),
         typography = TipografiaAC,
         content = contenido,

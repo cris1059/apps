@@ -9,12 +9,17 @@ struct PerfilView: View {
     @StateObject private var aviso: ObservadoOpcional<String>
     @State private var error: String?
     @State private var pin = false
+    /// Marcajes sin enviar: pregunta antes de salir (`PerfilViewModel.pedirCerrarSesion`).
+    @StateObject private var confirmacion: ObservadoOpcional<ConfirmacionSalida>
+    @StateObject private var comprobando: Observado<KotlinBoolean>
 
     init(perfil: Perfil, p: Pantalla<PerfilViewModel, KotlinBoolean>, alCambiarContrasena: @escaping () -> Void) {
         self.perfil = perfil
         self.p = p
         self.alCambiarContrasena = alCambiarContrasena
         _aviso = StateObject(wrappedValue: ObservadoOpcional(p.vm.aviso))
+        _confirmacion = StateObject(wrappedValue: ObservadoOpcional(p.vm.confirmacionSalida))
+        _comprobando = StateObject(wrappedValue: Observado(p.vm.comprobandoSalida))
     }
 
     var body: some View {
@@ -32,13 +37,13 @@ struct PerfilView: View {
                 }
                 Tarjeta {
                     Button(action: alCambiarContrasena) {
-                        Text(TextosPerfilKt.FILA_CAMBIAR_CONTRASENA).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, Espacio.s).contentShape(Rectangle())
+                        Text(TextosPerfilKt.FILA_CAMBIAR_CONTRASENA).frame(maxWidth: .infinity, minHeight: Altura.tactil, alignment: .leading).padding(.vertical, Espacio.s).contentShape(Rectangle())
                     }
                     .foregroundStyle(Color.acTexto)
                     Divider()
                     if u.registraJornada {
                         Button { pin = true } label: {
-                            Text(TextosPerfilKt.FILA_PIN_KIOSCO).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, Espacio.s).contentShape(Rectangle())
+                            Text(TextosPerfilKt.FILA_PIN_KIOSCO).frame(maxWidth: .infinity, minHeight: Altura.tactil, alignment: .leading).padding(.vertical, Espacio.s).contentShape(Rectangle())
                         }
                         .foregroundStyle(Color.acTexto)
                         Divider()
@@ -52,16 +57,17 @@ struct PerfilView: View {
                         }
                         .tint(Color.acNegro)
                         .padding(.vertical, Espacio.s)
-                        .frame(minHeight: 44)
+                        .frame(minHeight: Altura.tactil)
                     } else {
                         Text(TextosPerfilKt.TEXTO_SIN_BIOMETRIA)
                             .font(.ac(.footnote)).foregroundStyle(Color.acTexto3).padding(.vertical, Espacio.s)
                     }
                 }
                 MensajeError(texto: error)
-                Button(action: p.vm.cerrarSesion) {
-                    Text(TextosPerfilKt.BOTON_CERRAR_SESION).frame(maxWidth: .infinity, minHeight: 48)
+                Button(action: p.vm.pedirCerrarSesion) {
+                    Text(TextosPerfilKt.BOTON_CERRAR_SESION).frame(maxWidth: .infinity, minHeight: Altura.boton)
                 }
+                .disabled(comprobando.valor.boolValue)
                 .foregroundStyle(Color.acTexto)
                 .overlay(Capsule().stroke(Color.acBorde))
                 Text("Versión \(version)").font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
@@ -71,6 +77,16 @@ struct PerfilView: View {
         .background(Color.acFondo)
         .navigationTitle(TextosPerfilKt.TITULO_PERFIL)
         .onDisappear { p.vm.descartarAviso() }
+        .alert(
+            confirmacion.valor?.titulo ?? "",
+            isPresented: Binding(get: { confirmacion.valor != nil }, set: { if !$0 { p.vm.cancelarSalida() } }),
+            presenting: confirmacion.valor
+        ) { c in
+            Button(c.confirmar, role: .destructive) { p.vm.confirmarSalida() }
+            Button(c.cancelar, role: .cancel) { p.vm.cancelarSalida() }
+        } message: { c in
+            Text(c.texto)
+        }
         .sheet(isPresented: $pin) {
             PinView(sinContrasena: u.conContrasena?.boolValue == false, alCrearContrasena: {
                 pin = false

@@ -4,6 +4,10 @@ import mx.avantcode.control.jornada.BuzonEnlaces
 import mx.avantcode.control.kiosco.ModoKiosco
 import mx.avantcode.control.jornada.ProveedorUbicacion
 import mx.avantcode.control.jornada.UbicacionIos
+import mx.avantcode.control.push.ProveedorTokenPush
+import mx.avantcode.control.push.SinPush
+import mx.avantcode.control.red.MonitorRed
+import mx.avantcode.control.red.MonitorRedIos
 import mx.avantcode.control.ui.ContrasenaViewModel
 import mx.avantcode.control.ui.DosPasosViewModel
 import mx.avantcode.control.ui.EntrarViewModel
@@ -28,6 +32,9 @@ fun iniciarControlIos(ambiente: String, version: String) {
         single<AlmacenSeguro> { AlmacenSeguroIos(servicio = "mx.avantcode.control") }
         single { crearPreferencias("mx.avantcode.control") }
         single<ProveedorUbicacion> { UbicacionIos() }
+        single<MonitorRed> { MonitorRedIos() }
+        // APNs necesita la capacidad Push Notifications y el Team ID (P4/P10); mientras, no hay token que registrar.
+        single<ProveedorTokenPush> { SinPush("ios") }
     }
     iniciarControl(Ambiente.desde(ambiente), version, plataforma)
 }
