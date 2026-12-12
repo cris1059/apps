@@ -16,7 +16,7 @@ avantcode-native/
 │   ├── common/       # Resultado<T>, AppError, Ambiente, hostLocal
 │   ├── network/      # cliente Ktor, llamar{}, token Bearer/Kiosco, mapeo de {error, codigo}
 │   ├── auth/         # AlmacenSeguro (Keystore / Keychain), AlmacenSesion
-│   ├── storage/      # Preferencias (multiplatform-settings); SQLDelight (planeado, cola offline)
+│   ├── storage/      # Preferencias (multiplatform-settings)
 │   └── designsystem/ # tokens (color, espaciado, radios, tipografía): NO componentes
 ├── apps/
 │   ├── control/{shared, androidApp, iosApp}   # shared → framework iOS «ControlKit»
@@ -41,7 +41,7 @@ ViewModel compartido (androidx.lifecycle KMP) → StateFlow<UiState>
    ↓
 Api / lógica (AuthApi, JornadaApi, KioscoApi…; UseCase solo si hay reglas)
    ↓
-Ktor (remoto) · AlmacenSeguro / Preferencias (local) · SQLDelight (planeado)
+Ktor (remoto) · AlmacenSeguro / Preferencias (local)
 ```
 
 ## 3. Librerías
@@ -58,7 +58,7 @@ Ktor (remoto) · AlmacenSeguro / Preferencias (local) · SQLDelight (planeado)
 | Puente a Swift | SKIE (Flow → AsyncSequence, sealed → enum, suspend → async) | ✅ |
 | Logs | Kermit | ✅ |
 | Pruebas | commonTest + Ktor MockEngine (`ServidorFalso`) + Turbine | ✅ |
-| BD local | SQLDelight | ⏳ planeado: cola offline (SP-05, bloqueada por P7) |
+| BD local | SQLDelight | No se usa: la cola sin conexión cabe en `AlmacenSeguro` (2026-12-11). Se reconsidera si crece |
 | Fallas en producción | Sentry KMP o Crashlytics | ⏳ por decidir antes de la beta (SP-06) |
 
 **Nativo por plataforma** (el código compartido solo define la interfaz):
@@ -97,6 +97,12 @@ Ktor (remoto) · AlmacenSeguro / Preferencias (local) · SQLDelight (planeado)
 | El perfil se guarda en `AlmacenSeguro`, no en `Preferencias` | Tiene nombre y correo (datos personales) |
 | Cualquier pérdida de sesión apaga la biometría (`RaizViewModel`) | La siguiente persona no hereda el bloqueo |
 | `RaizViewModel internal constructor(sesion, preferencias, revisarVersion: RevisarVersion? = null)` | Permite probarlo sin `app-config` |
+| Sesión larga (C1): el token de renovación va en `AlmacenSeguro` (`control.renovacion`); `RenovacionSesion` renueva si al JWT le quedan < 2 min o tras un 401, reintenta **una** vez y usa un `Mutex` | El backend rota estricto: dos renovaciones a la vez cierran la sesión |
+| `/auth/renovar` y `/auth/salir` van por un cliente HTTP sin token | Que renovar nunca se llame a sí mismo |
+| Cola sin conexión (`ColaMarcajes`) cifrada en `AlmacenSeguro`; cada marcaje lleva `id_cliente` y se envía en orden, de uno en uno, con `origen: 'sin_conexion'` | Lleva la ubicación; el backend es idempotente por `id_cliente` y exige orden |
+| Un 4xx al enviar la cola saca el marcaje y pide corrección; sin red, 401, 408, 429, 5xx y los 403 de empresa lo conservan | Un error de datos se repetiría siempre y atoraría la cola |
+| `MonitorRed` (`ConnectivityManager` / `NWPathMonitor`) dispara el envío al volver la red | No depender de que la persona abra Hoy |
+| Push: `ProveedorTokenPush` por plataforma, hoy `SinPush`; `RegistroPush` registra al activarse la sesión y borra al salir | El token real espera Firebase / APNs (P10) sin dependencias nuevas |
 
 ### Kiosco y app-config (SP-05)
 | Decisión | Por qué |

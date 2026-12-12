@@ -16,7 +16,7 @@ Todo desde la raíz del repo. Detalle completo: `scripts/pruebas-locales/README.
 3. `./scripts/pruebas-locales/entorno.sh arriba`
 4. **Sembrar solo si hace falta:** si no existe `scripts/pruebas-locales/.secretos-2fa.json`, la base está vacía. Corre `./scripts/pruebas-locales/entorno.sh sembrar`.
 5. **Android:** si `adb devices` muestra un equipo, corre `./scripts/backend-local.sh` (hay que repetirlo cada vez que arranca el emulador).
-6. Informa en 3 líneas:
+6. Informa brevemente:
    - Backend :5200 ✓/✗ y panel http://localhost:1063.
    - Las cuentas `@ejemplo.mx` y su contraseña están en el README de pruebas. No copies la contraseña en otros docs.
    - Apps: Android `installLocalDebug` (`mx.avantcode.control.local`); iOS, esquema «Control Local».

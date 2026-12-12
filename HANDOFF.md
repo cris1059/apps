@@ -1,21 +1,17 @@
-# HANDOFF · 2026-12-06
+# HANDOFF · 2026-12-12
 
 Dónde se quedó la última sesión. Lo reescribe `/cerrar-tarea`. Estado y pendientes: `docs/ESTADO.md`. Reglas: `CLAUDE.md`.
 
-**Subplan activo:** SP-05 (Control · kiosco, app-config, offline, push, diseño y accesibilidad).
+**Subplan activo:** SP-05 (Control). Decisión del usuario: terminar Control antes de Academy.
 
-**Última sesión:** íconos, marca y tipografía (PR #4), y luego el aviso de contraseña cambiada en Perfil (sin commit).
-- **Aviso:** al guardar la contraseña desde Perfil se muestra el mensaje de la web. Hay uno para «cambió» y otro para «ya puedes entrar con tu correo», y se borra al salir de la pestaña.
-- **Formulario:** el título y el subtítulo siguen `MiCuenta.jsx` («Crear contraseña» para quien entra desde Mi AvantCode).
-- **Pruebas:** 111 compartidas. Se probó en el emulador con `control-falso.js` y con el XCUITest de Seguridad en iOS. El backend real quedó levantado otra vez.
+**Última sesión (11–12 dic):** backend de la app (C1–C4, C6, C8, C9, B2, B3, T1) en la rama local `app-nativa/control` de `web/avantcode-control`, sin commit; en la app, sesión larga, cola sin conexión, rechazados, confirmación al salir con pendientes y diseño P11. Verificado en el emulador y el simulador contra el backend real.
 
-**Siguiente acción:** SP-05 no tiene más trabajo sin bloqueo (P7, P10, C1–C6). Falta que el usuario elija entre preparar SP-06 (beta) o empezar SP-07 (Academy).
+**Siguiente acción (orden que pidió el usuario):**
+1. Paso 3, subir cambios: PR del backend `app-nativa/control` → `main` del repo web (el usuario lo revisa con el documento enlazado en ESTADO). Luego la app con `/subir-cambios` (rama `sp-05/marca`; el PR #4 sigue abierto, lo fusiona el usuario).
+2. Paso 5, SP-06 (beta): crear el subplan y preparar firma, fichas, privacidad y cuenta demo (C7).
 
-**Por confirmar en un iPhone real:** que el teclado salga claro y que «¿Guardar contraseña?» se vea bien en el inicio de sesión.
+**El usuario trabaja en paralelo:** cuentas P4/P5 (tiendas) y P10 (Firebase / APNs).
 
-**Git:** repo `github.com/cris1059/apps`, rama base `nativa` (`main` = Capacitor archivado, no se toca). Los cambios se suben **solo cuando el usuario lo pide**, con `/subir-cambios`. PR #2 y #3 ya fusionados. **PR abierto:** [#4](https://github.com/cris1059/apps/pull/4) `sp-05/marca` → `nativa`, CI en verde (pendiente de merge por el usuario).
+**Pendiente de decisión del usuario:** P15 (alerta de «marcajes por revisar» en el panel) y P16 (jornadas abiertas varios días, visto con 127 h en datos de prueba).
 
-**Pendiente del usuario:**
-- P11 (radios, modo oscuro, colores de estado, altura de botón), P13 y P7.
-- P9 y P14: probar en un iPhone real Face ID y la cámara negada del lector QR.
-- Aprobar B1–B3 y C1–C4.
+**Entorno:** el backend real queda levantado en :5200 con los cambios. La Mac tiene 8 GB: una plataforma a la vez al verificar.

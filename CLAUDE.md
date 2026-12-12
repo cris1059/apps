@@ -58,22 +58,13 @@ No dupliques estado ni pendientes fuera de `ESTADO.md`. Un subplan cerrado (✅)
 - Toma captura (`mobile_take_screenshot`) solo para juzgar lo visual: alineación, contraste y elementos cortados.
 - El procedimiento completo está en `/auditar-pantalla`.
 
-## Skills del proyecto (`.claude/skills/`)
-| Skill | Cuándo |
-|---|---|
-| `/entorno` | Levantar el backend real de pruebas (Docker + :5200) y conectar el emulador |
-| `/cerrar-tarea` | Al terminar una tarea: pruebas, subplan, ESTADO, BITACORA y HANDOFF |
-| `/subir-cambios` | **Solo si el usuario lo escribe:** rama, commit, push y pull request a `nativa` |
-| `/auditar-pantalla <pantalla>` | Revisar una pantalla contra la web, los tokens y la accesibilidad en las dos plataformas |
-| `/tokens-web` | Comparar los tokens de la web con `Tokens.kt` (al iniciar el diseño o si cambian los estilos de la web) |
-| `swiftui-pro` | Revisión de código SwiftUI (externa, Paul Hudson) |
-| `modern-jetpack-compose` | Revisión de código Compose (externa) |
+## Skills externas
+`swiftui-pro` y `modern-jetpack-compose` son guías generales: **las reglas de este archivo y de `docs/` mandan** cuando choquen (iOS 17 como mínimo, nombres en español, estructura de carpetas actual).
 
-Las dos skills externas son guías generales: **las reglas de este archivo y de `docs/` mandan** cuando choquen (iOS 17 como mínimo, nombres en español, estructura de carpetas actual).
-
-## Modelos
-- **Opus:** planear un subplan nuevo o resolver un problema difícil.
-- **Sonnet:** implementar y documentar en el día a día.
+## Modelos de los subagentes
+- **Opus:** planear un subplan nuevo, resolver un problema difícil (por ejemplo, concurrencia o permisos), o hacer cambios importantes o delicados (seguridad, sesión, kiosco, datos o contrato con el backend) donde un error cuesta caro.
+- **Sonnet:** implementar y documentar en el día a día (por ejemplo, lo pendiente del subplan activo).
+- **Haiku:** tareas mecánicas, de consulta o de espera (revisar el estado y decir qué sigue, vigilar el CI, búsquedas simples).
 
 ## Convenciones
 - Todo en español: código (tipos, funciones, variables), docs y mensajes de commit.
@@ -98,3 +89,5 @@ La prueba de interfaz de iOS contra el backend real está en `scripts/pruebas-lo
 - `control-falso.js` y el backend real usan el mismo puerto 5200: solo uno a la vez.
 - `./gradlew allTests` incluye iOS y falla sin Xcode; sin Xcode usa `testAndroidHostTest`.
 - Antes de repetir un script de edición, revisa con `grep` si ya se aplicó: correrlo dos veces duplica bloques.
+- La Mac tiene 8 GB: emulador (API 37 usa 4 GB) + simulador + Docker + Gradle no caben juntos y el emulador se cae. Verifica **una plataforma a la vez** (`./gradlew --stop`, apaga la otra). Si el emulador dice «multiple emulators», borra `~/.android/avd/Pixel_API_37.avd/*.lock`.
+- Para probar «sin red» contra el backend local en Android, `svc wifi disable` no basta (`adb reverse` va por el cable): quita el reverse (`adb reverse --remove-all`) y apaga wifi y datos; al terminar, `./scripts/backend-local.sh`.

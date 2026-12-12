@@ -1,6 +1,6 @@
 ---
 name: auditar-pantalla
-description: Audita una pantalla móvil ya construida (Android y iOS) contra su equivalente en la web, los tokens de core:designsystem y los mínimos de accesibilidad. Entrega un diagnóstico antes de tocar código y valida al final con los MCP de xcode y mobile-mcp. Úsala cuando se pida revisar, nivelar o pulir una pantalla, o para la auditoría de diseño y accesibilidad del SP-05.
+description: Audita una pantalla móvil ya construida (Android y iOS) contra su equivalente en la web, los tokens de core:designsystem y los mínimos de accesibilidad. Entrega un diagnóstico antes de tocar código y valida al final con los MCP de xcode y mobile-mcp. Úsala cuando se pida revisar, nivelar o pulir una pantalla, o para una auditoría de diseño y accesibilidad.
 argument-hint: "<pantalla> (p. ej. Hoy, Registros, Kiosco)"
 ---
 
@@ -36,7 +36,7 @@ Entrega una tabla breve por plataforma: **problema · archivo:línea · severida
 
 ## 4. Aplicar y verificar
 1. Primero los cambios en el compartido, si los hay; luego Android y luego iOS.
-   - **Varias pantallas a la vez:** aplica todas primero (los subagentes que editan en paralelo no compilan) y luego haz **una sola** ronda de compilación y pruebas. Compilar tras cada cambio cuesta demasiado tiempo.
+   - **Varias pantallas a la vez:** aplica todas primero, con subagentes en Sonnet (los que editan en paralelo no compilan), y luego haz **una sola** ronda de compilación y pruebas. Compilar tras cada cambio cuesta demasiado tiempo.
 2. **iOS:** compila con el MCP de `xcode` (`BuildProject`) y corrige errores y advertencias nuevos. Si hay `#Preview`, renderízalo.
 3. **Validación en equipo**, una sola vez al final de la pantalla (no tras cada ajuste menor):
    - `mobile_list_available_devices` → simulador iOS y emulador Android.
@@ -44,4 +44,4 @@ Entrega una tabla breve por plataforma: **problema · archivo:línea · severida
    - `mobile_list_elements_on_screen`: cada control interactivo con etiqueta clara y tamaño ≥ 44 pt / 48 dp.
    - `mobile_take_screenshot`: alineación, contraste y que nada quede cortado.
    - Repite con letra grande si la pantalla tiene mucho texto (Android: `adb shell settings put system font_scale 1.3`; vuelve a 1.0 al terminar).
-4. Marca la pantalla en el checklist del SP-05 y cierra con `/cerrar-tarea`.
+4. Marca la pantalla en el checklist del subplan activo (`docs/ESTADO.md`) y cierra con `/cerrar-tarea`.
