@@ -83,6 +83,7 @@ import mx.avantcode.control.sesion.PANEL_FRASE
 import mx.avantcode.control.sesion.PANEL_FRASE_TENUE
 import mx.avantcode.control.sesion.MOSTRAR_CONTRASENA
 import mx.avantcode.control.sesion.OCULTAR_CONTRASENA
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.OpacidadesAC
@@ -233,7 +234,7 @@ fun Campo(
         capitalization = if (mayusculas) KeyboardCapitalization.Characters else KeyboardCapitalization.None,
     )
     val alAccionTeclado = KeyboardActionHandler { if (accion == ImeAction.Next) it() else alAccion() }
-    val forma = RoundedCornerShape(RadiosAC.medio.dp)
+    val forma = RoundedCornerShape(RadiosAC.chico.dp)
     val textoAyuda: (@Composable () -> Unit)? = ayuda?.let { { Text(it) } }
     val modificador = modifier.fillMaxWidth().let { m -> tipoContenido?.let { t -> m.semantics { contentType = t } } ?: m }
 
@@ -279,7 +280,7 @@ fun BotonPrincipal(texto: String, alPulsar: () -> Unit, habilitado: Boolean = tr
         onClick = alPulsar,
         enabled = habilitado && !cargando,
         shape = RoundedCornerShape(RadiosAC.pastilla.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
     ) {
         if (cargando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
         else Text(texto, fontWeight = FontWeight.SemiBold)
@@ -298,7 +299,7 @@ fun Titulo(texto: String, modifier: Modifier = Modifier) = Text(
 /** «Reintentar» tras un error de carga: ancho completo y al menos 48 dp de alto. */
 @Composable
 fun BotonReintentar(alPulsar: () -> Unit) =
-    OutlinedButton(onClick = alPulsar, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(BOTON_REINTENTAR) }
+    OutlinedButton(onClick = alPulsar, modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) { Text(BOTON_REINTENTAR) }
 
 @Composable
 fun BotonTexto(texto: String, alPulsar: () -> Unit) = TextButton(onClick = alPulsar, modifier = Modifier.fillMaxWidth()) { Text(texto) }
@@ -307,7 +308,7 @@ fun BotonTexto(texto: String, alPulsar: () -> Unit) = TextButton(onClick = alPul
 @Composable
 fun MensajeError(texto: String?) {
     if (texto == null) return
-    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(RadiosAC.medio.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(RadiosAC.chico.dp), modifier = Modifier.fillMaxWidth()) {
         Text(
             texto,
             color = MaterialTheme.colorScheme.onErrorContainer,

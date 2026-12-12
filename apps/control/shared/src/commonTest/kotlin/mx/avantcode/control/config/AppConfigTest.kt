@@ -42,6 +42,20 @@ class AppConfigTest {
         assertEquals(true, RevisarVersion(api, "1.0.0", plataforma = "ios")()?.contains("versión nueva"))
     }
 
+    /** Forma exacta de `routes/appConfig.js` (C6): por omisión "0.0.0" y `{}`; `mensaje` solo si hay. */
+    @Test
+    fun leeLaRespuestaRealDeAppConfig() = runTest {
+        val s = ServidorFalso("GET app-config" to { json("""{"version_minima":{"ios":"0.0.0","android":"0.0.0"},"flags":{}}""") })
+        val api = AppConfigApi(s.cliente)
+        assertNull(RevisarVersion(api, "0.1.0", plataforma = "android")())
+        assertEquals("https://control.prueba/api/app-config", s.urls("app-config").single().toString())
+
+        s.rutas["GET app-config"] = {
+            json("""{"version_minima":{"ios":"0.2.0","android":"0.2.0"},"flags":{"cola":true},"mensaje":"Actualiza para marcar sin señal."}""")
+        }
+        assertEquals("Actualiza para marcar sin señal.", RevisarVersion(api, "0.1.0", plataforma = "ios")())
+    }
+
     @Test
     fun sinEndpointNoBloquea() = runTest {
         val s = ServidorFalso("GET app-config" to { falla(HttpStatusCode.NotFound, "NO_EXISTE", "No existe") })

@@ -5,9 +5,9 @@ import ControlKit
 
 func colores(_ tono: Tono) -> (fondo: Color, texto: Color) {
     switch tono {
-    case .ok: (Color.acExito.opacity(Opacidad.fondoExito), Color.acExitoTexto)
-    case .aviso: (Color.acAviso.opacity(Opacidad.fondoAviso), Color.acAvisoTexto)
-    case .error: (Color.acError.opacity(Opacidad.fondoError), Color.acErrorTexto)
+    case .ok: (Color.acExitoFondo, Color.acExito)
+    case .aviso: (Color.acAvisoFondo, Color.acAviso)
+    case .error: (Color.acErrorFondo, Color.acError)
     default: (Color(argb: ColoresAC.shared.gris150), Color(argb: ColoresAC.shared.texto2))
     }
 }
@@ -29,7 +29,7 @@ struct AvisoTono: View {
         let c = colores(t.tono)
         Text(t.texto).font(.ac(.callout)).foregroundStyle(c.texto)
             .padding(Espacio.m).frame(maxWidth: .infinity, alignment: .leading)
-            .background(c.fondo, in: RoundedRectangle(cornerRadius: Radio.medio))
+            .background(c.fondo, in: RoundedRectangle(cornerRadius: Radio.chico))
             .onAppear { UIAccessibility.post(notification: .announcement, argument: t.texto) }
             // Si cambia sin desaparecer (otro error, otro resultado), se vuelve a anunciar.
             .onChange(of: t.texto) { _, nuevo in UIAccessibility.post(notification: .announcement, argument: nuevo) }
@@ -74,4 +74,35 @@ struct Registro<Accion: View>: View {
 
 extension Registro where Accion == EmptyView {
     init(m: Marcaje) { self.init(m: m) { EmptyView() } }
+}
+
+/// Marcajes rechazados por quien administra (C8): etiqueta «Rechazado», motivo si lo hay y «Pedir corrección».
+/// La usan Hoy y Registros; `alCorregir` abre la hoja de corrección de Registros con ese marcaje.
+struct ListaRechazados: View {
+    let rechazados: [Marcaje]
+    let alCorregir: (Marcaje) -> Void
+
+    var body: some View {
+        Text(TextosRegistrosKt.TITULO_RECHAZADOS).font(.ac(.headline, .semibold)).accessibilityAddTraits(.isHeader)
+        Tarjeta {
+            ForEach(Array(rechazados.enumerated()), id: \.offset) { i, m in
+                if i > 0 { Divider() }
+                VStack(alignment: .leading, spacing: Espacio.xs) {
+                    Text(TextosRegistrosKt.tituloRechazado(m: m, de24: usa24Horas)).font(.ac(.body, .medium))
+                    Etiqueta(t: TextoConTono(texto: TextosJornadaKt.textoEstadoMarcaje(estado: m.estado), tono: TextosRegistrosKt.tonoMarcaje(estado: m.estado)))
+                    if let motivo = TextosRegistrosKt.textoMotivoRechazo(m: m) { Text(motivo).font(.ac(.callout)) }
+                    Text(TextosRegistrosKt.RECHAZADO_NO_CUENTA).font(.ac(.footnote)).foregroundStyle(Color.acTexto3)
+                    // Más de 31 días: el servidor ya no acepta la corrección, así que no se ofrece.
+                    if TextosRegistrosKt.esCorregible(m: m, ahoraMs: Int64(Date().timeIntervalSince1970 * 1000)) {
+                        Button { alCorregir(m) } label: {
+                            Text(TextosRegistrosKt.BOTON_CORREGIR_RECHAZADO).font(.ac(.body, .semibold)).frame(minHeight: Altura.tactil, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .foregroundStyle(Color.acTexto)
+                        .accessibilityLabel(TextosRegistrosKt.etiquetaCorregirRechazado(m: m, de24: usa24Horas))
+                    }
+                }
+                .padding(.vertical, Espacio.s)
+            }
+        }
+    }
 }

@@ -100,6 +100,7 @@ import mx.avantcode.control.jornada.TextoConTono
 import mx.avantcode.control.jornada.TipoMarcaje
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.jornada.esCorregible
+import mx.avantcode.control.android.jornada.ListaRechazados
 import mx.avantcode.control.jornada.etiquetaCorregir
 import mx.avantcode.control.jornada.etiquetasJornada
 import mx.avantcode.control.jornada.fechaCorta
@@ -109,6 +110,7 @@ import mx.avantcode.control.jornada.textoRespuesta
 import mx.avantcode.control.jornada.tituloCorreccion
 import mx.avantcode.control.ui.FormCorreccion
 import mx.avantcode.control.ui.RegistrosViewModel
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 import java.time.LocalDate
@@ -138,7 +140,7 @@ private fun Cuerpo(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewMod
     Button(
         onClick = { vm.abrirCorreccion() },
         shape = RoundedCornerShape(RadiosAC.pastilla.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
     ) {
         Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
         Spacer(Modifier.size(EspaciadoAC.s.dp))
@@ -184,6 +186,8 @@ private fun Cuerpo(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewMod
         }
         else -> datos.jornadas.forEach { j -> TarjetaJornada(j, de24, alCorregir = vm::abrirCorreccion) }
     }
+    // Rechazados por quien administra (C8): fuera de las jornadas, con su motivo y la acción de corregir.
+    if (datos != null && datos.rechazados.isNotEmpty()) ListaRechazados(datos.rechazados, alCorregir = vm::abrirCorreccion)
 }
 
 @Composable
@@ -257,7 +261,7 @@ private fun HojaCorreccion(f: FormCorreccion, vm: RegistrosViewModel) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = AlturasAC.tactilAndroid.dp)
                             .selectable(selected = f.tipo == t, enabled = !f.enviando, role = Role.RadioButton, onClick = { vm.cambiarTipo(t) }),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp),
@@ -269,13 +273,13 @@ private fun HojaCorreccion(f: FormCorreccion, vm: RegistrosViewModel) {
             }
             // Cada botón lleva su etiqueta dentro: TalkBack lee «Fecha, sáb 5 dic, botón».
             Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp)) {
-                OutlinedButton(onClick = { eligeFecha = true }, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                OutlinedButton(onClick = { eligeFecha = true }, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(CORRECCION_FECHA, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(fechaCorta(f.fecha).replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-                OutlinedButton(onClick = { eligeHora = true }, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                OutlinedButton(onClick = { eligeHora = true }, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(CORRECCION_HORA, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
@@ -295,13 +299,13 @@ private fun HojaCorreccion(f: FormCorreccion, vm: RegistrosViewModel) {
             // El error va junto a los botones para que se vea aunque el formulario esté desplazado.
             f.error?.let { Aviso(TextoConTono(it, Tono.ERROR)) }
             Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp)) {
-                OutlinedButton(onClick = vm::cerrarCorreccion, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(CORRECCION_CANCELAR) }
+                OutlinedButton(onClick = vm::cerrarCorreccion, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) { Text(CORRECCION_CANCELAR) }
                 Button(
                     onClick = vm::enviarCorreccion,
                     enabled = !f.enviando,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = AlturasAC.boton.dp)
                         .semantics { if (f.enviando) contentDescription = CORRECCION_ENVIANDO },
                 ) {
                     if (f.enviando) {
@@ -352,7 +356,7 @@ private fun CampoMotivo(valor: String, alCambiar: (String) -> Unit, habilitado: 
         label = { Text(CORRECCION_MOTIVO) },
         placeholder = { Text(CORRECCION_MOTIVO_EJEMPLO) },
         lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
-        shape = RoundedCornerShape(RadiosAC.medio.dp),
+        shape = RoundedCornerShape(RadiosAC.chico.dp),
         modifier = Modifier.fillMaxWidth(),
     )
 }

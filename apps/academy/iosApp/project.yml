@@ -59,6 +59,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AMBIENTE: $(AMBIENTE)
         UILaunchScreen: {}
+        # Solo tema claro en la beta (decisión P11); el panel oscuro del inicio de sesión lo fija en la vista.
+        UIUserInterfaceStyle: Light
         # Inter e Inter Tight (OFL, en Fuentes/): la tipografía de la web.
         UIAppFonts:
           - Inter-400.ttf

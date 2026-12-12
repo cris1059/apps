@@ -30,6 +30,15 @@ class MejorLecturaTest {
     }
 
     @Test
+    fun unaLecturaSimuladaMarcaElResultado() = runTest {
+        val c = Channel<LecturaUbicacion>(Channel.UNLIMITED)
+        launch { c.send(l(80.0).copy(simulada = true)); delay(500); c.send(l(25.0)) }
+        val r = mejorLectura(c, OpcionesUbicacion.NORMAL)
+        assertEquals(25.0, r?.precision)
+        assertEquals(true, r?.simulada, "B3: si alguna vino de un GPS falso, se avisa")
+    }
+
+    @Test
     fun sinLecturasDevuelveNullAlMaximo() = runTest {
         val c = Channel<LecturaUbicacion>(Channel.UNLIMITED)
         assertNull(mejorLectura(c, OpcionesUbicacion.RAPIDA))

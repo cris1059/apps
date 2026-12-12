@@ -13,17 +13,23 @@ struct InicioView: View {
     // Avisos vive aquí: la pestaña muestra cuántos no ha leído. Sin push todavía (SP-05): se recarga
     // al volver a la app y cada 2 minutos. InicioView se crea de nuevo para cada persona (`.id` en RaizControl).
     @StateObject private var avisos = Pantalla(ControlViewModels.shared.avisos()) { $0.ui }
+    // Registros vive aquí para que Hoy pueda abrir su hoja de corrección con un marcaje rechazado.
+    @StateObject private var registros = Pantalla(ControlViewModels.shared.registros()) { $0.ui }
     @Environment(\.scenePhase) private var fase
 
     var body: some View {
         TabView(selection: $pestana) {
             NavigationStack {
                 // Un ViewModel por persona: si cierra sesión y entra otra, no ve el día de la anterior.
-                HoyView(nombre: primerNombre).id(perfil.usuario.id)
+                HoyView(nombre: primerNombre) { m in
+                    registros.vm.abrirCorreccion(marcaje: m)
+                    pestana = .registros
+                }
+                .id(perfil.usuario.id)
             }
             .tabItem { Label(TextosAvisosKt.PESTANA_HOY, systemImage: "house.fill") }
             .tag(Pestana.hoy)
-            NavigationStack { RegistrosView() }
+            NavigationStack { RegistrosView(p: registros) }
                 .tabItem { Label(TextosAvisosKt.PESTANA_REGISTROS, systemImage: "calendar") }
                 .tag(Pestana.registros)
             NavigationStack {

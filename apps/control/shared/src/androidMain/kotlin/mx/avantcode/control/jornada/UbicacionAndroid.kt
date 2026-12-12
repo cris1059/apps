@@ -3,8 +3,10 @@ package mx.avantcode.control.jornada
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Looper
 import kotlinx.coroutines.channels.Channel
 
@@ -30,7 +32,7 @@ class UbicacionAndroid(private val contexto: Context) : ProveedorUbicacion {
 
         val canal = Channel<LecturaUbicacion>(Channel.UNLIMITED)
         val oyente = LocationListener { l ->
-            canal.trySend(LecturaUbicacion(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else null))
+            canal.trySend(LecturaUbicacion(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else null, simulada(l)))
         }
         return try {
             proveedores.forEach { lm.requestLocationUpdates(it, 0L, 0f, oyente, Looper.getMainLooper()) }
@@ -43,6 +45,10 @@ class UbicacionAndroid(private val contexto: Context) : ProveedorUbicacion {
             canal.close()
         }
     }
+
+    /** Ubicación de una app de GPS falso (B3): el servidor lo marca en el panel. */
+    private fun simulada(l: Location): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) l.isMock else @Suppress("DEPRECATION") l.isFromMockProvider
 
     private fun tiene(permiso: String) = contexto.checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED
 }

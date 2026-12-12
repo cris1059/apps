@@ -1,6 +1,7 @@
 # iOS · Control (SwiftUI)
 
 - **Deployment target: iOS 17.0** (`project.yml`). Una API más nueva va dentro de `if #available`. `swiftui-pro` asume iOS 27 por omisión: aquí manda el 17.
+- `swiftui-pro` pide evitar UIKit y un tipo por archivo. Aquí se usa UIKit donde SwiftUI no alcanza (`UITextField.appearance()`, `DataScannerViewController`), y `Comun/Flujo.swift` agrupa sus tres tipos a propósito: no lo marques como error.
 - El `.xcodeproj` se genera con XcodeGen y no se versiona. Si cambias `project.yml`, corre `xcodegen`.
 - El framework `ControlKit` (KMP) se integra con la fase `embedAndSignAppleFrameworkForXcode`. Sin CocoaPods ni SPM.
 - Esquemas: «Control» (prod) y «Control Local» (:5200). **Para probar, siempre «Control Local».**

@@ -315,3 +315,24 @@
 - Emulador con `control-falso.js`: cambiar la contraseña regresa a Perfil con el aviso, y el aviso se va al cambiar de pestaña.
 - `FlujoSeguridadUITests/testPrimerAccesoYCambioDeContrasena` contra `control-falso.js` → `** TEST SUCCEEDED **`.
 - Después se volvió a levantar el backend real (`entorno.sh arriba`).
+
+## 2026-12-11 / 2026-12-12 · SP-05 backend de la app, sesión larga, cola sin conexión y P11
+**Hecho**
+- Decisiones del usuario: terminar Control antes de Academy; P7 (sin conexión → «en revisión»), P11 (las apps siguen a la web; solo tema claro en la beta); 60 días de sesión en la app y 72 h para marcar sin conexión; validar/rechazar en el panel y avisos al administrador; confirmación al cerrar sesión con pendientes.
+- Backend (rama local `app-nativa/control` de `web/avantcode-control`, sin commit): C1 renovación y salida, C2 `id_cliente`, C3 sin conexión, C4 registro de push, C6 `app-config`, C8 revisar marcajes (`validado` / `rechazado`), C9 avisos nuevos, B2 `metodo = 'app'`, B3 GPS falso, T1. Contrato en `backend-changes/control.md`; resumen para el usuario en un documento compartido (enlace en ESTADO).
+- App, compartido + Android + iOS: `RenovacionSesion`, `ColaMarcajes`, `MonitorRed`, `RegistroPush` con `SinPush`, `ubicacion_simulada`, «Pendiente de enviar» / «En revisión» / «Rechazado» con «Pedir corrección», confirmación al cerrar sesión con pendientes.
+- Diseño P11: colores de estado de `control.css`, radios 12/20/24/32, `AlturasAC` (52 / 64) y solo tema claro (Control y Academy).
+- Prueba de interfaz nueva: `FlujoEmpresaDemoUITests.testMarcajesRechazados`.
+
+**Problemas y solución**
+- La Mac (8 GB) se quedó sin memoria con emulador + simulador + Docker + Gradle: el emulador se caía y mobile-mcp no arrancaba en iOS. Se verificó una plataforma a la vez; en iOS con el XCUITest. Trampa anotada en `CLAUDE.md`.
+- Sin red, Hoy mostraba el error rojo de recarga junto al aviso «quedó guardado»: al encolar se quita el error (prueba nueva).
+- `svc wifi disable` no corta el backend local por `adb reverse`: hay que quitar el reverse y apagar wifi y datos.
+- Con datos de prueba apareció una jornada de 127 h (jornada abierta del 6 dic + rechazo de la entrada del 11 dic). Queda como decisión P16.
+
+**Verificación**
+- `./gradlew testAndroidHostTest` → 155 pruebas, 0 fallos. `./gradlew iosSimulatorArm64Test` → OK.
+- `:apps:control:androidApp:assembleLocalDebug` y `xcodebuild` «Control Local» / «Academy Local» → OK.
+- Backend probado con curl contra :5200 (Empresa Demo): renovación y reuso, idempotencia, errores de sin conexión, validar/rechazar con permisos, avisos; `npm run build` del panel OK.
+- Emulador contra el backend real (empleado1): rechazados en Hoy y Registros, «Pedir corrección» (48 dp) abre la hoja, marcaje sin red → pendiente, confirmación «Tienes 1 marcaje sin enviar…», envío al volver la red → «En revisión».
+- `FlujoEmpresaDemoUITests/testMarcajesRechazados` contra el backend real → `** TEST SUCCEEDED **`; capturas revisadas (Hoy, Registros, Perfil).

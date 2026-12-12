@@ -51,7 +51,9 @@ class UbicacionIos : ProveedorUbicacion {
             didUpdateLocations.filterIsInstance<CLLocation>().forEach { l ->
                 val (lat, lng) = l.coordinate.useContents { latitude to longitude }
                 // horizontalAccuracy < 0 = lectura inválida
-                if (l.horizontalAccuracy >= 0) canal.trySend(LecturaUbicacion(lat, lng, l.horizontalAccuracy))
+                // iOS 15+: el sistema avisa si la ubicación la simula un programa (B3). El mínimo de la app es iOS 17.
+                val simulada = l.sourceInformation?.isSimulatedBySoftware == true
+                if (l.horizontalAccuracy >= 0) canal.trySend(LecturaUbicacion(lat, lng, l.horizontalAccuracy, simulada))
             }
         }
 

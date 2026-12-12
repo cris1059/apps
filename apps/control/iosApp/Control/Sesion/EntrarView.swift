@@ -39,7 +39,7 @@ private struct HojaOlvide: View {
                 if let correo = URL(string: "mailto:\(TextosSesionKt.CORREO_CONTACTO)") {
                     Link(destination: correo) {
                         Text(TextosSesionKt.BOTON_ESCRIBIR_CONTACTO).font(.ac(.body, .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .frame(maxWidth: .infinity, minHeight: Altura.boton)
                             .contentShape(Capsule())
                     }
                     .foregroundStyle(Color.acTexto)

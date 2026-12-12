@@ -39,7 +39,7 @@ struct PantallaFormulario<Contenido: View>: View {
         }
         // Sobre el panel oscuro la hora y la batería van en claro. Los colores de la pantalla son tokens fijos y el
         // teclado se fija en claro (`AparienciaBarras`), así que el formulario no cambia.
-        .preferredColorScheme(panel ? .dark : nil)
+        .preferredColorScheme(panel ? .dark : .light)
     }
 
     private var formulario: some View {
@@ -147,14 +147,14 @@ struct Campo: View {
                 .onSubmit(alEnviar)
                 .accessibilityLabel(etiqueta)
                 .modifier(Enfoque(foco: foco, id: id, enfocado: $enfocado))
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: Altura.boton)
                 // Todo el recuadro enfoca el campo, no solo la línea del texto.
                 .contentShape(Rectangle())
                 .onTapGesture { if let foco { foco.wrappedValue = id } else { enfocado = true } }
                 if secreto {
                     Button { visible.toggle() } label: {
                         Image(systemName: visible ? "eye.slash" : "eye")
-                            .frame(width: 44, height: 44)
+                            .frame(width: Altura.tactil, height: Altura.tactil)
                             .contentShape(Rectangle())
                     }
                     .foregroundStyle(Color.acTexto3)
@@ -163,10 +163,10 @@ struct Campo: View {
             }
             .padding(.leading, Espacio.l)
             .padding(.trailing, secreto ? Espacio.xs : Espacio.l)
-            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.medio))
-            .overlay(RoundedRectangle(cornerRadius: Radio.medio).stroke(esError ? Color.acError : Color.acBorde))
+            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.chico))
+            .overlay(RoundedRectangle(cornerRadius: Radio.chico).stroke(esError ? Color.acError : Color.acBorde))
             if let ayuda {
-                Text(ayuda).font(.ac(.footnote)).foregroundStyle(esError ? Color.acErrorTexto : Color.acTexto3)
+                Text(ayuda).font(.ac(.footnote)).foregroundStyle(esError ? Color.acError : Color.acTexto3)
             }
         }
         .onAppear { texto = valor; pendientes = [] }
@@ -207,7 +207,7 @@ struct BotonPrincipal: View {
             HStack {
                 if cargando { ProgressView().tint(Color.acBlanco) } else { Text(texto).font(.ac(.body, .semibold)) }
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: Altura.boton)
         }
         .foregroundStyle(Color.acBlanco)
         .background(Color.acNegro.opacity(habilitado && !cargando ? 1 : Opacidad.deshabilitado), in: Capsule())
@@ -221,7 +221,7 @@ struct BotonTexto: View {
     var body: some View {
         // Toda la franja es tocable y mide al menos 44 pt.
         Button(action: alPulsar) {
-            Text(texto).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            Text(texto).frame(maxWidth: .infinity, minHeight: Altura.tactil).contentShape(Rectangle())
         }
         .foregroundStyle(Color.acTexto)
     }
@@ -232,7 +232,7 @@ struct BotonReintentar: View {
     let alPulsar: () -> Void
     var body: some View {
         Button(action: alPulsar) {
-            Text(TextosComunesKt.BOTON_REINTENTAR).frame(maxWidth: .infinity, minHeight: 44)
+            Text(TextosComunesKt.BOTON_REINTENTAR).frame(maxWidth: .infinity, minHeight: Altura.boton)
         }
         .buttonStyle(.bordered)
     }
@@ -250,10 +250,10 @@ struct MensajeError: View {
         if let texto {
             Text(texto)
                 .font(.ac(.callout))
-                .foregroundStyle(Color.acErrorTexto)
+                .foregroundStyle(Color.acError)
                 .padding(Espacio.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.acError.opacity(Opacidad.fondoError), in: RoundedRectangle(cornerRadius: Radio.medio))
+                .background(Color.acErrorFondo, in: RoundedRectangle(cornerRadius: Radio.chico))
                 .onAppear { UIAccessibility.post(notification: .announcement, argument: texto) }
                 .onChange(of: texto) { _, nuevo in UIAccessibility.post(notification: .announcement, argument: nuevo) }
         }

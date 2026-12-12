@@ -7,8 +7,14 @@ import mx.avantcode.control.config.RevisarVersion
 import mx.avantcode.control.kiosco.KioscoApi
 import mx.avantcode.control.kiosco.ModoKiosco
 import mx.avantcode.control.jornada.BuzonEnlaces
+import mx.avantcode.control.jornada.ColaMarcajes
 import mx.avantcode.control.jornada.JornadaApi
+import mx.avantcode.control.push.PushApi
+import mx.avantcode.control.push.RegistroPush
 import mx.avantcode.control.sesion.AuthApi
+import mx.avantcode.control.sesion.ClavesSesion
+import mx.avantcode.control.sesion.RenovacionApi
+import mx.avantcode.control.sesion.RenovacionSesion
 import mx.avantcode.control.sesion.SesionControl
 import mx.avantcode.control.ui.ContrasenaViewModel
 import mx.avantcode.control.ui.DosPasosViewModel
@@ -36,7 +42,8 @@ import org.koin.dsl.module
 
 /**
  * Módulo de Koin de Control. La plataforma aporta [plataforma] con lo nativo:
- * `AlmacenSeguro` (Keystore / Keychain), `Preferencias`, `ProveedorUbicacion` (GPS) y, más adelante, push.
+ * `AlmacenSeguro` (Keystore / Keychain), `Preferencias`, `ProveedorUbicacion` (GPS), `MonitorRed` y
+ * `ProveedorTokenPush` (hoy `SinPush`: falta Firebase / APNs, P10).
  */
 fun modulosControl(ambiente: Ambiente, version: String): Module = module {
     single { ambiente }
@@ -47,12 +54,20 @@ fun modulosControl(ambiente: Ambiente, version: String): Module = module {
             registrarPeticiones = ambiente == Ambiente.LOCAL,
         )
     }
-    single { AlmacenSesion(get(), clave = "control.token") }
-    single { crearClienteHttp(get(), proveedorToken = get<AlmacenSesion>()) }
+    single { AlmacenSesion(get(), clave = ClavesSesion.TOKEN) }
+    // Sin token ni renovación: solo para `/auth/renovar` y `/auth/salir` (así renovar nunca se llama a sí mismo).
+    single(named("libre")) { crearClienteHttp(get()) }
+    single { RenovacionApi(get(named("libre"))) }
+    single { RenovacionSesion(get(), get(), get()) }
+    // El de la persona: pone el token (y lo renueva si está por vencer) y reintenta una vez tras un 401 (C1).
+    single { crearClienteHttp(get(), proveedorToken = get<RenovacionSesion>(), renovador = get<RenovacionSesion>()) }
     single { SaludApi(get()) }
     single { AuthApi(get()) }
-    single { SesionControl(get(), get(), get()) }
+    single { PushApi(get()) }
+    single { RegistroPush(get(), get(), get()) }
+    single { SesionControl(get(), get(), get(), renovacion = get(), push = get()) }
     single { JornadaApi(get()) }
+    single { ColaMarcajes(get(), get()) }
     single { BuzonEnlaces() }
     single { AvisosApi(get()) }
     single { AppConfigApi(get()) }
@@ -62,12 +77,12 @@ fun modulosControl(ambiente: Ambiente, version: String): Module = module {
     single(named("kiosco")) { crearClienteHttp(get(), proveedorToken = get<ModoKiosco>(), esquema = EsquemaAutorizacion.Kiosco) }
     single { KioscoApi(get(named("kiosco"))) }
 
-    viewModel { RaizViewModel(get(), get(), get()) }
+    viewModel { RaizViewModel(get(), get(), get(), registroPush = get(), cola = get(), red = get()) }
     viewModelOf(::EntrarViewModel)
     viewModelOf(::DosPasosViewModel)
     viewModelOf(::ContrasenaViewModel)
-    viewModelOf(::PerfilViewModel)
-    viewModel { HoyViewModel(get(), get(), get(), get()) }
+    viewModel { PerfilViewModel(get(), get(), cola = get(), red = get()) }
+    viewModel { HoyViewModel(get(), get(), get(), get(), cola = get()) }
     viewModel { RegistrosViewModel(get(), get()) }
     viewModel { AvisosViewModel(get(), get(), urlPanel = get<ConfigRed>().urlBase.removeSuffix("/api")) }
     viewModel { PinViewModel(get(), get()) }

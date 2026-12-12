@@ -7,11 +7,14 @@ La web es la referencia de **negocio e identidad visual**, no de layout. No se c
 ```
 web: --ac-* en sistema.css  ──(a mano, con /tokens-web)──►  core:designsystem/Tokens.kt
                                                               ├─► Android: apps/*/androidApp/.../tema/TemaAC.kt (MaterialTheme)
-                                                              └─► iOS:     apps/*/iosApp/.../Comun/Tema.swift (Color.ac*, Opacidad, Espacio, Radio)
+                                                              └─► iOS:     apps/*/iosApp/.../Comun/Tema.swift (Color.ac*, Opacidad, Espacio, Radio, Altura)
 ```
-- **`Tokens.kt` es la única fuente** en las apps (`ColoresAC`, `OpacidadesAC`, `EspaciadoAC`, `RadiosAC`, `TipografiaAC`). No se crea un `tokens.json` ni otro archivo paralelo: duplicaría la fuente.
+- **`Tokens.kt` es la única fuente** en las apps (`ColoresAC`, `OpacidadesAC`, `EspaciadoAC`, `RadiosAC`, `AlturasAC`, `TipografiaAC`). No se crea un `tokens.json` ni otro archivo paralelo: duplicaría la fuente.
 - Las pantallas no llevan colores, espacios ni radios sueltos: siempre desde el tema.
-- Los colores de estado (`exito`, `error`, `aviso`) se definieron para las apps, pero la web sí tiene estados en `control.css` (error #b42318, ok #0b655d, aviso #8a5a00, con fondos claros). Cuál manda: P11.
+- **Colores de estado** (P11, 2026-12-11: las apps siguen a la web, `control.css`): `exito` #0b655d sobre `exitoFondo` #e6f5f2 (`.ctl-ok`), `error` #b42318 sobre `errorFondo` #fdecea (`.ctl-aviso`) y `aviso` #8a5a00 sobre `avisoFondo` #fff6e0 (`.ctl-aviso--suave`). El mismo color sirve de texto, indicador y borde. Contraste AA: 6,2:1 · 5,8:1 · 5,5:1 sobre su fondo, y 6,9 · 6,6 · 5,9 sobre blanco. Ya no hay `*Texto` ni `OpacidadesAC.fondo*`.
+- **Radios** (escala de la web): `chico` 12 (campos, avisos, teclas), `medio` 20, `grande` 24 (tarjetas y panel, como `.card`), `extra` 32, `pastilla` 999 (botones y etiquetas). Lo que antes era `medio` 12 pasó a `chico`; lo que era `grande` 20 pasó a `grande` 24.
+- **Alturas** (`AlturasAC`): `boton` 52 (botón estándar), `botonGrande` 64 (teclado y acciones del kiosco), `tactilIos` 44 y `tactilAndroid` 48 (mínimo de filas e íconos). En iOS: `Altura.boton`, `.botonGrande`, `.tactil`.
+- **Tema claro:** solo en la beta. Android: `lightColorScheme`, tema XML `Theme.Material.Light` y barras con `SystemBarStyle.light`. iOS: `UIUserInterfaceStyle = Light` en `project.yml` y `.preferredColorScheme(.light)` (el panel oscuro del inicio de sesión usa `.dark`).
 
 **Estilos de la web (referencia):**
 | App | Archivos |
@@ -22,13 +25,13 @@ web: --ac-* en sistema.css  ──(a mano, con /tokens-web)──►  core:desig
 ## Brechas conocidas (revisar con `/tokens-web`)
 | Tema | Web | Apps | Qué hacer |
 |---|---|---|---|
-| Radios | `--ac-radio-sm` 12 · `--ac-radio` 20 · `--ac-radio-lg` 24 · `--ac-radio-xl` 32 (Academy `sitio.css`: 28 y 40) | `chico` 8 · `medio` 12 · `grande` 20 | **No coinciden.** Decidir si las apps siguen la escala de la web |
+| Radios | `--ac-radio-sm` 12 · `--ac-radio` 20 · `--ac-radio-lg` 24 · `--ac-radio-xl` 32 (Academy `sitio.css`: 28 y 40) | ✅ Escala de la web (2026-12-11): `chico` 12 · `medio` 20 · `grande` 24 · `extra` 32 | — |
 | Tipografía | Inter (texto) / Inter Tight (títulos) + `--ac-track-*` (solo en `estilos/demo/panel.css`; el resto son `em` sueltos) | ✅ Empaquetadas (2026-12-06): títulos en Inter Tight con tracking negativo, texto en Inter (`TemaAC.kt` / `Font.ac`) | — |
 | Movimiento | `--ac-ease` y duraciones de .2s / .3s | Sin token | Solo si se agregan animaciones propias |
-| Colores de estado | `control.css`: #b42318 / #0b655d / #8a5a00 sobre fondos claros | `exito` / `error` / `aviso` (+ `*Texto` y `OpacidadesAC.fondo*`) | Decidir cuál manda (P11) |
+| Colores de estado | `control.css`: #b42318 / #0b655d / #8a5a00 sobre fondos claros | ✅ Los de la web (2026-12-11): `exito` / `error` / `aviso` + `*Fondo` | — |
 | Acentos | tailwind `teal` (50/500/700) y `violeta` | Sin token | Decidir si entran (P11) |
-| Altura de botón | — | 48, 52, 56, 60 y 64 sueltos (Android: 52 y 56 según pantalla) | Decidir si se tokeniza (P11) |
-| Modo oscuro | La web no tiene | Solo claro | Decisión de producto antes de la beta (no inventar paleta oscura) |
+| Altura de botón | — | ✅ `AlturasAC` (2026-12-11): `boton` 52, `botonGrande` 64, mínimos táctiles 44 / 48 | — |
+| Modo oscuro | La web no tiene | ✅ Solo claro en la beta (2026-12-11), forzado en las dos apps | Paleta oscura: decisión de producto posterior |
 
 ## Marca
 - Como `Layout/Marca.jsx` del sistema interno: logo circular + «ΛVΛNT» (peso 600) + producto (peso 300), junto, en Inter Tight con 0.08 em. Constantes en `core:designsystem/Marca.kt` (`MarcaAC`); el producto («CONTROL», «ACADEMY») va en los textos de cada app.

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -96,14 +97,23 @@ import mx.avantcode.control.jornada.textoEstadoMarcaje
 import mx.avantcode.control.jornada.tonoMarcaje
 import mx.avantcode.control.jornada.textoLugar
 import mx.avantcode.control.jornada.textoTurno
+import androidx.compose.material3.TextButton
+import mx.avantcode.control.jornada.BOTON_CORREGIR_RECHAZADO
+import mx.avantcode.control.jornada.RECHAZADO_NO_CUENTA
+import mx.avantcode.control.jornada.TITULO_RECHAZADOS
+import mx.avantcode.control.jornada.esCorregible
+import mx.avantcode.control.jornada.etiquetaCorregirRechazado
+import mx.avantcode.control.jornada.textoMotivoRechazo
+import mx.avantcode.control.jornada.tituloRechazado
 import mx.avantcode.control.ui.HoyViewModel
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 
 /** Pestaña Hoy (SP-03): reloj del servidor, estado del día y marcaje con GPS o con el QR del kiosco. */
 @Composable
-fun HoyContenido(nombre: String, vm: HoyViewModel) {
+fun HoyContenido(nombre: String, vm: HoyViewModel, alCorregirRechazado: (Marcaje) -> Unit = {}) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val enlace by vm.enlacePendiente.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
@@ -273,6 +283,16 @@ fun HoyContenido(nombre: String, vm: HoyViewModel) {
             }
         }
     }
+    // Rechazados por quien administra (C8): no cuentan en la jornada; se puede pedir una corrección.
+    val rechazados = ui.rechazadosDeHoy
+    if (rechazados.isNotEmpty()) ListaRechazados(rechazados, alCorregir = alCorregirRechazado)
+    // Marcajes hechos sin red que esperan en el teléfono (se envían solos al volver la señal).
+    ui.notaPendientes?.let { nota ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp)) {
+            Icon(Icons.Filled.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(nota, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     Text(
         HOY_NOTA_REGISTROS,
         style = MaterialTheme.typography.bodySmall,
@@ -297,7 +317,7 @@ private fun Boton(
 ) {
     val forma = RoundedCornerShape(RadiosAC.pastilla.dp)
     // Alto mínimo (no fijo): con letra grande el botón crece. Mientras marca, TalkBack anuncia el paso en curso.
-    val mod = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    val mod = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)
         .then(if (cargando) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
     val contenido: @Composable () -> Unit = {
         if (cargando) {
@@ -350,5 +370,34 @@ internal fun Registro(m: Marcaje, accion: (@Composable () -> Unit)? = null) {
             }
         }
         accion?.invoke()
+    }
+}
+
+/**
+ * Lista de marcajes rechazados (C8): etiqueta «Rechazado», motivo si lo hay y «Pedir corrección».
+ * La usan Hoy y Registros; [alCorregir] abre la hoja de corrección de Registros con ese marcaje.
+ */
+@Composable
+internal fun ListaRechazados(rechazados: List<Marcaje>, alCorregir: (Marcaje) -> Unit) {
+    val de24 = DateFormat.is24HourFormat(LocalContext.current)
+    val ahora = System.currentTimeMillis()
+    Text(TITULO_RECHAZADOS, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    Tarjeta {
+        rechazados.forEachIndexed { i, m ->
+            if (i > 0) HorizontalDivider()
+            Column(Modifier.padding(vertical = EspaciadoAC.s.dp), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.xs.dp)) {
+                Text(tituloRechazado(m, de24), fontWeight = FontWeight.Medium)
+                Etiqueta(TextoConTono(textoEstadoMarcaje(m.estado), tonoMarcaje(m.estado)))
+                textoMotivoRechazo(m)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Text(RECHAZADO_NO_CUENTA, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Más de 31 días: el servidor ya no acepta la corrección, así que no se ofrece.
+                if (esCorregible(m, ahora)) {
+                    TextButton(
+                        onClick = { alCorregir(m) },
+                        modifier = Modifier.heightIn(min = AlturasAC.tactilAndroid.dp).semantics { contentDescription = etiquetaCorregirRechazado(m, de24) },
+                    ) { Text(BOTON_CORREGIR_RECHAZADO, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
     }
 }

@@ -114,7 +114,7 @@ private struct Encabezado: View {
             // Mantener presionada la marca saca del modo kiosco (con confirmación): no está a la vista del personal.
             Text(TextosSesionKt.MARCA_CONTROL).font(.ac(.subheadline, .medium)).foregroundStyle(Color.acTexto3)
                 .padding(.horizontal, Espacio.m)
-                .frame(minHeight: 44)
+                .frame(minHeight: Altura.tactil)
                 .contentShape(Capsule())
                 // Simultáneo: dentro del ScrollView un `onLongPressGesture` normal no llega a dispararse.
                 .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in alSalir() })
@@ -171,7 +171,7 @@ private struct Marcar: View {
                     let principal = t == .entrada || t == .salida
                     Button { p.vm.marcar(tipo: t) } label: {
                         Group { if ui.ocupado { ProgressView() } else { Text(t.accion).font(.ac(.title3, .semibold)) } }
-                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .frame(maxWidth: .infinity, minHeight: Altura.botonGrande)
                     }
                     .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
                     .background(principal ? Color.acNegro : Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
@@ -180,7 +180,7 @@ private struct Marcar: View {
                 BotonTexto(texto: TextosKioscoKt.KIOSCO_BOTON_NO_SOY_YO, alPulsar: p.vm.reiniciar)
             case .listo:
                 if let m = ui.mensaje { AvisoTono(t: m) }
-                Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_LISTO).frame(maxWidth: .infinity, minHeight: 56) }
+                Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_LISTO).frame(maxWidth: .infinity, minHeight: Altura.boton) }
                     .foregroundStyle(Color.acTexto)
                     .background(Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
             default:
@@ -191,8 +191,8 @@ private struct Marcar: View {
                         // Un número largo se reduce o pasa a otra línea; no se corta.
                         .lineLimit(2).minimumScaleFactor(0.5)
                         .padding(.horizontal, Espacio.l).padding(.vertical, Espacio.s)
-                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                        .background(Color.acTexto.opacity(Opacidad.superficieTenue), in: RoundedRectangle(cornerRadius: Radio.medio))
+                        .frame(maxWidth: .infinity, minHeight: Altura.botonGrande, alignment: .leading)
+                        .background(Color.acTexto.opacity(Opacidad.superficieTenue), in: RoundedRectangle(cornerRadius: Radio.chico))
                         // Se lee entero («PIN, 3 de 4 dígitos»), no punto por punto.
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(ui.paso == .pin
@@ -205,7 +205,7 @@ private struct Marcar: View {
                     BotonPrincipal(texto: TextosKioscoKt.KIOSCO_BOTON_CONTINUAR, habilitado: !ui.numero.isEmpty, alPulsar: p.vm.continuar)
                 } else {
                     HStack(spacing: Espacio.s) {
-                        Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_VOLVER).frame(maxWidth: .infinity, minHeight: 52) }
+                        Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_VOLVER).frame(maxWidth: .infinity, minHeight: Altura.boton) }
                             .foregroundStyle(Color.acTexto)
                             .overlay(Capsule().stroke(Color.acBorde))
                         BotonPrincipal(texto: TextosSesionKt.BOTON_ENTRAR, habilitado: ui.puedeEntrar, cargando: ui.ocupado, alPulsar: p.vm.entrar)
@@ -230,7 +230,7 @@ private struct Teclado: View {
                 HStack(spacing: Espacio.s) {
                     ForEach(fila, id: \.self) { t in
                         if t.isEmpty {
-                            Color.clear.frame(maxWidth: .infinity, minHeight: 60)
+                            Color.clear.frame(maxWidth: .infinity, minHeight: Altura.botonGrande)
                         } else {
                             Button {
                                 if t == "⌫" { alBorrar() } else { alDigito(t.utf16.first!) }
@@ -239,10 +239,10 @@ private struct Teclado: View {
                                     if t == "⌫" { Image(systemName: "delete.left") } else { Text(t) }
                                 }
                                 .font(.ac(.title, .semibold))
-                                .frame(maxWidth: .infinity, minHeight: 60)
+                                .frame(maxWidth: .infinity, minHeight: Altura.botonGrande)
                             }
                             .foregroundStyle(Color.acTexto)
-                            .background(Color.acTexto.opacity(Opacidad.botonTenue), in: RoundedRectangle(cornerRadius: Radio.medio))
+                            .background(Color.acTexto.opacity(Opacidad.botonTenue), in: RoundedRectangle(cornerRadius: Radio.chico))
                             .accessibilityLabel(t == "⌫" ? TextosKioscoKt.KIOSCO_BOTON_BORRAR : t)
                         }
                     }

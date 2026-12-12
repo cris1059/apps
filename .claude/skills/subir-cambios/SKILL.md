@@ -54,7 +54,7 @@ Solo corre cuando el usuario la invoca. Nunca hagas commit, push ni pull request
 4. **Nunca hagas merge.** El merge a `nativa` lo hace el usuario.
 
 ## 5. Informe al usuario
-En 3 líneas:
+Breve:
 - Rama y commits.
 - Liga del pull request.
 - Estado del CI: «en revisión por el subagente» si todavía no termina.

@@ -5,6 +5,8 @@ import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import mx.avantcode.control.android.tema.TemaAC
@@ -16,7 +18,11 @@ class MainActivity : FragmentActivity() {
     private val enlaces: BuzonEnlaces by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Solo tema claro en la beta (decisión P11): las barras no siguen el modo oscuro del sistema.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         // Privacidad: la vista de apps recientes y las capturas no muestran datos de la persona.
         // En las compilaciones de depuración se omite para poder verificar con capturas (mobile-mcp, adb).

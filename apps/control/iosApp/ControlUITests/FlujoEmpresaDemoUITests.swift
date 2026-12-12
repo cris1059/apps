@@ -58,6 +58,28 @@ final class FlujoEmpresaDemoUITests: XCTestCase {
         attach("demo-3-avisos")
     }
 
+    /// C8: los marcajes rechazados de empleado1 se ven en Hoy y Registros con «Rechazado» y «Pedir corrección».
+    func testMarcajesRechazados() {
+        let app = XCUIApplication()
+        app.launch()
+        entrar(app, "empleado1@ejemplo.mx")
+        XCTAssertTrue(app.tabBars.buttons["Registros"].waitForExistence(timeout: 15))
+        attach("rechazados-1-hoy")
+        let rechazadoHoy = app.staticTexts["Rechazado"].firstMatch
+        for _ in 0..<4 where !rechazadoHoy.isHittable { app.swipeUp() }
+        XCTAssertTrue(rechazadoHoy.waitForExistence(timeout: 5))
+        attach("rechazados-2-hoy-abajo")
+        app.tabBars.buttons["Registros"].tap()
+        let rechazadoRegistros = app.staticTexts["Rechazado"].firstMatch
+        for _ in 0..<12 where !rechazadoRegistros.isHittable { app.swipeUp() }
+        XCTAssertTrue(rechazadoRegistros.isHittable)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pedir corrección de'")).firstMatch.exists)
+        attach("rechazados-3-registros")
+        app.tabBars.buttons["Perfil"].tap()
+        XCTAssertTrue(app.buttons["Cerrar sesión"].waitForExistence(timeout: 5))
+        attach("rechazados-4-perfil")
+    }
+
     func testDosPasosConCodigoReal() throws {
         let secreto = try XCTUnwrap(env["SECRETO_2FA"], "Falta TEST_RUNNER_SECRETO_2FA")
         let app = XCUIApplication()

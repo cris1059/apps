@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -53,6 +55,7 @@ import mx.avantcode.control.sesion.TITULO_ACTIVAR_BIOMETRIA
 import mx.avantcode.control.sesion.TITULO_PERFIL
 import mx.avantcode.control.sesion.nombreRol
 import mx.avantcode.control.ui.PerfilViewModel
+import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 import org.koin.compose.viewmodel.koinViewModel
@@ -61,6 +64,8 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun PerfilContenido(perfil: Perfil, alCambiarContrasena: () -> Unit, vm: PerfilViewModel = koinViewModel()) {
     val biometria by vm.biometriaActiva.collectAsStateWithLifecycle()
     val aviso by vm.aviso.collectAsStateWithLifecycle()
+    val confirmacion by vm.confirmacionSalida.collectAsStateWithLifecycle()
+    val comprobando by vm.comprobandoSalida.collectAsStateWithLifecycle()
     // Al salir de Perfil (otra pestaña o al abrir el formulario) el aviso ya se vio.
     DisposableEffect(Unit) { onDispose { vm.descartarAviso() } }
     val actividad = LocalContext.current as FragmentActivity
@@ -96,7 +101,7 @@ internal fun PerfilContenido(perfil: Perfil, alCambiarContrasena: () -> Unit, vm
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AlturasAC.tactilAndroid.dp)
                     .toggleable(value = biometria, role = Role.Switch, onValueChange = cambiar)
                     .padding(vertical = EspaciadoAC.s.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -126,7 +131,23 @@ internal fun PerfilContenido(perfil: Perfil, alCambiarContrasena: () -> Unit, vm
             alCerrar = { pin = false },
         )
     }
-    OutlinedButton(onClick = vm::cerrarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(BOTON_CERRAR_SESION) }
+    confirmacion?.let { c ->
+        // Marcajes sin enviar: salir ahora podría perderlos, así que se pregunta antes (acción destructiva).
+        AlertDialog(
+            onDismissRequest = vm::cancelarSalida,
+            title = { Text(c.titulo) },
+            text = { Text(c.texto) },
+            confirmButton = {
+                TextButton(onClick = vm::confirmarSalida, modifier = Modifier.heightIn(min = AlturasAC.tactilAndroid.dp)) {
+                    Text(c.confirmar, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::cancelarSalida, modifier = Modifier.heightIn(min = AlturasAC.tactilAndroid.dp)) { Text(c.cancelar) }
+            },
+        )
+    }
+    OutlinedButton(onClick = vm::pedirCerrarSesion, enabled = !comprobando, modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) { Text(BOTON_CERRAR_SESION) }
     Text(
         "Versión ${BuildConfig.VERSION_NAME} · ${BuildConfig.AMBIENTE}",
         style = MaterialTheme.typography.bodySmall,
@@ -155,7 +176,7 @@ internal fun Dato(etiqueta: String, valor: String) = Column(
 private fun Fila(texto: String, alPulsar: () -> Unit) = Row(
     Modifier
         .fillMaxWidth()
-        .heightIn(min = 48.dp)
+        .heightIn(min = AlturasAC.tactilAndroid.dp)
         .clickable(role = Role.Button, onClick = alPulsar)
         .padding(vertical = EspaciadoAC.m.dp),
     verticalAlignment = Alignment.CenterVertically,

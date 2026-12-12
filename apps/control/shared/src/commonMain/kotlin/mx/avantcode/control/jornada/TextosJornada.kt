@@ -104,12 +104,16 @@ fun textoEstadoMarcaje(estado: String): String = when (estado) {
     "fuera_de_zona" -> "Fuera de zona"
     "corregido" -> "Corregido"
     "sincronizado_tarde" -> "Llegó después"
+    ESTADO_REVISION -> "En revisión"
+    ESTADO_PENDIENTE -> "Pendiente de enviar"
+    ESTADO_RECHAZADO -> ETIQUETA_RECHAZADO
     else -> estado
 }
 
 /** Lugar del marcaje, con «ubicación aproximada» y la distancia a la zona («a 35 m») como en la web. */
 fun lugarDe(m: Marcaje): String = listOfNotNull(
     m.lugar,
+    if (m.sinConexion) "sin conexión" else null,
     if (m.aproximada) "ubicación aproximada" else null,
     m.distancia?.let { "a ${kotlin.math.round(it).toLong()} m" },
 ).joinToString(" · ")
