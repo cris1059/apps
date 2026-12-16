@@ -1,12 +1,20 @@
 package mx.avantcode.control.jornada
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /* Textos de Registros y Avisos: los mismos de la web (`MisRegistros.jsx`, `comun.js`). */
+
+/** Etiquetas de las cifras del periodo en Registros (A4). */
+const val CIFRA_JORNADAS = "Jornadas"
+const val CIFRA_HORAS_TRABAJADAS = "Horas trabajadas"
 
 /** Zona de la empresa (`utils/jornada.js` → `ZONA`). */
 const val ZONA_EMPRESA = "America/Mexico_City"
@@ -28,6 +36,33 @@ fun textoRango(desde: String, hasta: String): String = runCatching {
     "${a.day} ${MESES_CORTOS[a.month.ordinal]}$anio – ${b.day} ${MESES_CORTOS[b.month.ordinal]}"
 }.getOrDefault("$desde – $hasta")
 
+/** Máximo de días de un rango libre en Registros (C8): el servidor no da más (`rango()` de `routes/jornada.js`). */
+const val MAXIMO_DIAS_RANGO = 62
+
+const val TITULO_ELEGIR_RANGO = "Elegir fechas"
+const val RANGO_AYUDA = "Hasta $MAXIMO_DIAS_RANGO días."
+const val RANGO_DESDE = "Desde"
+const val RANGO_HASTA = "Hasta"
+const val RANGO_APLICAR = "Ver estas fechas"
+const val RANGO_CANCELAR = "Cancelar"
+const val RANGO_VOLVER = "Últimos 14 días"
+const val RANGO_ABRIR = "Elegir fechas del periodo"
+
+/**
+ * Valida un rango libre («AAAA-MM-DD»): fechas reales, que no pase de hoy y de hasta
+ * [MAXIMO_DIAS_RANGO] días contando los dos extremos. `null` si es válido (en cualquier orden).
+ */
+fun validarRango(desde: String, hasta: String, hoy: LocalDate): String? {
+    val a = runCatching { LocalDate.parse(desde) }.getOrNull()
+    val b = runCatching { LocalDate.parse(hasta) }.getOrNull()
+    if (a == null || b == null) return "Elige las dos fechas."
+    val (inicio, fin) = if (a <= b) a to b else b to a
+    if (fin > hoy) return "Elige fechas que ya pasaron."
+    val dias = inicio.daysUntil(fin) + 1
+    if (dias > MAXIMO_DIAS_RANGO) return "Elige un rango de hasta $MAXIMO_DIAS_RANGO días (elegiste $dias)."
+    return null
+}
+
 /** «09:00 a 18:05 · 8 h 35 min · descanso 30 min» (horas en 24 h). */
 fun textoJornada(j: JornadaDia): String = textoJornada(j, de24 = true)
 
@@ -37,6 +72,55 @@ fun textoJornada(j: JornadaDia, de24: Boolean): String {
     val hasta = if (j.resumen.salida != null) " a ${formatoHora(j.marcajes.lastOrNull()?.horaLocal.orEmpty(), de24)}" else ""
     val descanso = if (j.resumen.minutosDescanso > 0) " · descanso ${duracion(j.resumen.minutosDescanso)}" else ""
     return "$primera$hasta · ${duracion(j.resumen.minutosTrabajados)}$descanso"
+}
+
+/** Jornadas de una semana (lunes a domingo) para Registros (B2). */
+data class SemanaJornadas(val titulo: String, val jornadas: List<JornadaDia>)
+
+/** «Semana del 8 al 14 dic», o «Semana del 29 dic al 4 ene» si cambia de mes. [lunes] es el primer día. */
+fun tituloSemana(lunes: LocalDate): String {
+    val domingo = lunes.plus(6, DateTimeUnit.DAY)
+    val mesLunes = if (lunes.month != domingo.month) " ${MESES_CORTOS[lunes.month.ordinal]}" else ""
+    return "Semana del ${lunes.day}$mesLunes al ${domingo.day} ${MESES_CORTOS[domingo.month.ordinal]}"
+}
+
+/**
+ * Agrupa las jornadas por semana (lunes a domingo), conservando su orden (de la más reciente a la más antigua).
+ * Una fecha que no se puede leer queda en un grupo sin título.
+ */
+fun agruparPorSemana(jornadas: List<JornadaDia>): List<SemanaJornadas> {
+    val grupos = LinkedHashMap<String, MutableList<JornadaDia>>()
+    for (j in jornadas) {
+        val titulo = runCatching {
+            val d = LocalDate.parse(j.fecha)
+            tituloSemana(d.minus(d.dayOfWeek.ordinal, DateTimeUnit.DAY))
+        }.getOrDefault("")
+        grupos.getOrPut(titulo) { mutableListOf() }.add(j)
+    }
+    return grupos.map { (titulo, lista) -> SemanaJornadas(titulo, lista) }
+}
+
+/** Compartir el periodo de Registros como texto (C9, D5). */
+const val COMPARTIR_PERIODO = "Compartir el periodo"
+
+/**
+ * El periodo como texto plano para la hoja de compartir del teléfono (D5): rango, resumen y una línea por jornada,
+ * agrupadas por semana. Sin nombre ni datos de la persona: los agrega ella si quiere.
+ */
+fun textoCompartirPeriodo(desde: String, hasta: String, jornadas: List<JornadaDia>, de24: Boolean): String = buildString {
+    val total = jornadas.sumOf { it.resumen.minutosTrabajados }
+    append("Mis registros · ").append(textoRango(desde, hasta)).append('\n')
+    append("${jornadas.size} ${if (jornadas.size == 1) "jornada" else "jornadas"} · ${duracion(total)} trabajadas")
+    for (semana in agruparPorSemana(jornadas)) {
+        append("\n\n")
+        if (semana.titulo.isNotEmpty()) append(semana.titulo).append('\n')
+        semana.jornadas.forEachIndexed { i, j ->
+            if (i > 0) append('\n')
+            val etiquetas = etiquetasJornada(j).joinToString(", ") { it.texto }
+            append("• ").append(fechaCorta(j.fecha)).append(": ").append(textoJornada(j, de24))
+            if (etiquetas.isNotEmpty()) append(" (").append(etiquetas).append(')')
+        }
+    }
 }
 
 /** Etiquetas de la jornada: en curso, sin salida, fuera de zona. */
@@ -52,7 +136,8 @@ fun tonoMarcaje(estado: String): Tono = when (estado) {
     "validado" -> Tono.OK
     ESTADO_RECHAZADO -> Tono.ERROR
     "fuera_de_zona", ESTADO_REVISION, ESTADO_PENDIENTE -> Tono.AVISO
-    else -> Tono.INFO
+    "sincronizado_tarde" -> Tono.INFO
+    else -> Tono.NEUTRO // registrado, corregido
 }
 
 /** «hace 5 min», «hace 3 h», «ayer», «sáb 6 dic». */
@@ -84,7 +169,7 @@ private const val DIA_EN_MS = 86_400_000L
  */
 @OptIn(ExperimentalTime::class)
 fun esCorregible(m: Marcaje, ahoraMs: Long): Boolean {
-    if (m.metodo == "correccion") return false
+    if (m.metodo == METODO_CORRECCION) return false
     val t = runCatching { Instant.parse(m.hora) }.getOrNull() ?: return true
     return ahoraMs - t.toEpochMilliseconds() <= DIAS_CORREGIBLES * DIA_EN_MS
 }

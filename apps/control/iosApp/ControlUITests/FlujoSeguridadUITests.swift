@@ -14,6 +14,7 @@ final class FlujoSeguridadUITests: XCTestCase {
         } else if app.tabBars.buttons["Perfil"].waitForExistence(timeout: 3) {
             app.tabBars.buttons["Perfil"].tap()
             app.buttons["Cerrar sesión"].tap()
+            confirmarCierreDeSesion(app)
         }
     }
 
@@ -133,6 +134,7 @@ final class FlujoSeguridadUITests: XCTestCase {
         // Al cerrar sesión se apaga: quien entre después no queda bloqueado
         app.tabBars.buttons["Perfil"].tap()
         app.buttons["Cerrar sesión"].tap()
+        confirmarCierreDeSesion(app)
         login(app, "ana@demo.mx")
         XCTAssertTrue(app.tabBars.buttons["Perfil"].waitForExistence(timeout: 15))
         app.tabBars.buttons["Perfil"].tap()

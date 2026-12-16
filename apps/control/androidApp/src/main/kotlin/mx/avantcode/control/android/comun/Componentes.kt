@@ -41,17 +41,18 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shape
+import mx.avantcode.core.designsystem.SombrasAC
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,9 +75,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 import mx.avantcode.control.BOTON_REINTENTAR
+import mx.avantcode.control.ROTULO_AVISO_PRIVACIDAD
+import mx.avantcode.control.ROTULO_TERMINOS
+import mx.avantcode.control.URL_AVISO_PRIVACIDAD
+import mx.avantcode.control.URL_TERMINOS
+import androidx.compose.ui.platform.LocalUriHandler
 import mx.avantcode.control.android.R
 import mx.avantcode.control.sesion.PANEL_ETIQUETA
 import mx.avantcode.control.sesion.PANEL_FRASE
@@ -234,7 +241,7 @@ fun Campo(
         capitalization = if (mayusculas) KeyboardCapitalization.Characters else KeyboardCapitalization.None,
     )
     val alAccionTeclado = KeyboardActionHandler { if (accion == ImeAction.Next) it() else alAccion() }
-    val forma = RoundedCornerShape(RadiosAC.chico.dp)
+    val forma = RoundedCornerShape(RadiosAC.campo.dp)
     val textoAyuda: (@Composable () -> Unit)? = ayuda?.let { { Text(it) } }
     val modificador = modifier.fillMaxWidth().let { m -> tipoContenido?.let { t -> m.semantics { contentType = t } } ?: m }
 
@@ -249,7 +256,7 @@ fun Campo(
             onKeyboardAction = alAccionTeclado,
             textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
             trailingIcon = {
-                IconButton(onClick = { visible = !visible }) {
+                BotonIconoAC(alPulsar = { visible = !visible }) {
                     Icon(
                         painterResource(if (visible) R.drawable.ic_ojo_tachado else R.drawable.ic_ojo),
                         contentDescription = if (visible) OCULTAR_CONTRASENA else MOSTRAR_CONTRASENA,
@@ -274,16 +281,35 @@ fun Campo(
     }
 }
 
+/** Sombra suave de la tarjeta de la web (A1), aproximada con la elevación de Compose. */
+fun Modifier.sombraTarjeta(forma: Shape = RoundedCornerShape(RadiosAC.grande.dp)): Modifier = shadow(
+    elevation = SombrasAC.elevacionAndroid.dp,
+    shape = forma,
+    ambientColor = Color(SombrasAC.color.toInt()).copy(alpha = SombrasAC.cortaOpacidad),
+    spotColor = Color(SombrasAC.color.toInt()).copy(alpha = SombrasAC.largaOpacidad + SombrasAC.cortaOpacidad),
+)
+
+/** Borde fino de la tarjeta de la web: `rgba(20,20,20,.045)`. */
+fun bordeTarjeta(): BorderStroke = BorderStroke(1.dp, Color(SombrasAC.color.toInt()).copy(alpha = SombrasAC.bordeOpacidad))
+
 @Composable
 fun BotonPrincipal(texto: String, alPulsar: () -> Unit, habilitado: Boolean = true, cargando: Boolean = false) {
-    Button(
-        onClick = alPulsar,
-        enabled = habilitado && !cargando,
-        shape = RoundedCornerShape(RadiosAC.pastilla.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
-    ) {
-        if (cargando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+    BotonAC(alPulsar, Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp), habilitado = habilitado, cargando = cargando) {
+        if (cargando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
         else Text(texto, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Estado vacío centrado con aire vertical (A4). */
+@Composable
+fun Vacio(titulo: String, texto: String? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = EspaciadoAC.xxl.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(EspaciadoAC.xs.dp),
+    ) {
+        Text(titulo, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        if (texto != null) Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -299,10 +325,27 @@ fun Titulo(texto: String, modifier: Modifier = Modifier) = Text(
 /** «Reintentar» tras un error de carga: ancho completo y al menos 48 dp de alto. */
 @Composable
 fun BotonReintentar(alPulsar: () -> Unit) =
-    OutlinedButton(onClick = alPulsar, modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) { Text(BOTON_REINTENTAR) }
+    BotonAC(alPulsar, Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp), variante = VarianteBoton.Secundario) { Text(BOTON_REINTENTAR) }
 
 @Composable
-fun BotonTexto(texto: String, alPulsar: () -> Unit) = TextButton(onClick = alPulsar, modifier = Modifier.fillMaxWidth()) { Text(texto) }
+fun BotonTexto(texto: String, alPulsar: () -> Unit) = Enlace(texto, alPulsar, Modifier.fillMaxWidth())
+
+/** Pie discreto con el aviso de privacidad y los términos (Entrar y Perfil). Cada enlace mide al menos 48 dp. */
+@Composable
+fun EnlacesLegales() {
+    val navegador = LocalUriHandler.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp)) {
+        for ((rotulo, url) in listOf(ROTULO_AVISO_PRIVACIDAD to URL_AVISO_PRIVACIDAD, ROTULO_TERMINOS to URL_TERMINOS)) {
+            Enlace(
+                rotulo,
+                { navegador.openUri(url) },
+                Modifier.weight(1f),
+                estilo = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 /** Mensaje de error; TalkBack lo anuncia al aparecer. */
 @Composable

@@ -26,6 +26,9 @@ jobs:
         run: ./gradlew testAndroidHostTest --console=plain
       - name: Build Android (prod + local, debug)
         run: ./gradlew :apps:control:androidApp:assembleDebug :apps:academy:androidApp:assembleDebug --console=plain
+      # R8 + recursos reducidos: atrapa lo que solo falla en el build de tienda (SP-06). Sin llave: sale sin firmar.
+      - name: Build Android release (R8)
+        run: ./gradlew :apps:control:androidApp:assembleLocalRelease :apps:control:androidApp:bundleProdRelease --console=plain
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -60,6 +63,12 @@ jobs:
         run: >
           xcodebuild -project apps/control/iosApp/Control.xcodeproj -scheme Control
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build
+      # Release para iPhone (framework de Kotlin optimizado), sin firma: lo que se archiva para la tienda.
+      - name: Compilar Control iOS (Release, dispositivo)
+        run: >
+          xcodebuild -project apps/control/iosApp/Control.xcodeproj -scheme Control
+          -configuration Release -sdk iphoneos -destination 'generic/platform=iOS'
           CODE_SIGNING_ALLOWED=NO build
       - name: Compilar Academy iOS
         run: >

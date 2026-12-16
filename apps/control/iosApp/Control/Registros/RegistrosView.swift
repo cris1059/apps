@@ -7,6 +7,10 @@ struct RegistrosView: View {
     /// Lo crea `InicioView`: así Hoy puede abrir la hoja de corrección de un marcaje rechazado.
     @ObservedObject var p: Pantalla<RegistrosViewModel, RegistrosUi>
     @Environment(\.scenePhase) private var fase
+    /// Detalle de un marcaje con su mapa (C3).
+    @State private var detalle: Marcaje?
+    /// Selector de rango libre (C8).
+    @State private var eligiendoRango = false
 
     var body: some View {
         let ui = p.ui
@@ -17,21 +21,82 @@ struct RegistrosView: View {
 
                 HStack {
                     Button { p.vm.anterior() } label: { Image(systemName: "chevron.left").frame(width: Altura.tactil, height: Altura.tactil) }
+                        .buttonStyle(EstiloBotonAC(variante: .icono))
                         .accessibilityLabel(TextosRegistrosKt.PERIODO_ANTERIOR)
-                    VStack(spacing: 2) {
-                        Text(ui.rango).font(.ac(.body, .semibold))
-                        if let r = ui.resumenPeriodo { Text(r).font(.ac(.footnote)).foregroundStyle(Color.acTexto3) }
+                    // Tocar el periodo abre el selector de fechas (C8).
+                    Button { p.vm.descartarErrorRango(); eligiendoRango = true } label: {
+                        Label(ui.rango, systemImage: "calendar")
+                            .font(.ac(.body, .semibold))
+                            .frame(maxWidth: .infinity, minHeight: Altura.tactil)
+                            .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(EstiloFilaAC())
+                    .accessibilityLabel("\(ui.rango). \(TextosRegistrosKt.RANGO_ABRIR)")
                     Button { p.vm.siguiente() } label: { Image(systemName: "chevron.right").frame(width: Altura.tactil, height: Altura.tactil) }
+                        .buttonStyle(EstiloBotonAC(variante: .icono))
                         .disabled(ui.enHoy)
                         .accessibilityLabel(TextosRegistrosKt.PERIODO_SIGUIENTE)
                 }
                 .foregroundStyle(Color.acTexto)
 
+                if ui.rangoLibre {
+                    Button(TextosRegistrosKt.RANGO_VOLVER) { p.vm.volverAlPeriodo() }
+                        .font(.ac(.subheadline, .semibold))
+                        .frame(minHeight: Altura.tactil)
+                        .buttonStyle(EstiloEnlaceAC())
+                        .frame(maxWidth: .infinity)
+                }
+
+                // Resumen del periodo en cifras (A4).
+                if let jornadas = ui.cifraJornadas, let horas = ui.cifraHoras {
+                    Tarjeta {
+                        HStack(alignment: .top, spacing: Espacio.xl) {
+                            Cifra(etiqueta: TextosRegistrosKt.CIFRA_JORNADAS, valor: jornadas)
+                            Cifra(etiqueta: TextosRegistrosKt.CIFRA_HORAS_TRABAJADAS, valor: horas)
+                        }
+                        .padding(.vertical, Espacio.s)
+                    }
+                }
+
+                // Compartir el periodo como texto con la hoja del sistema (C9, D5).
+                if let texto = ui.textoParaCompartir(de24: usa24Horas) {
+                    ShareLink(item: texto) {
+                        Label(TextosRegistrosKt.COMPARTIR_PERIODO, systemImage: "square.and.arrow.up")
+                            .font(.ac(.body, .semibold))
+                            .frame(maxWidth: .infinity, minHeight: Altura.boton)
+                    }
+                    .buttonStyle(EstiloBotonAC(variante: .secundario))
+                }
+
                 // La recarga falló con datos en pantalla: el error va encima de ellos.
                 if ui.datos != nil, let e = ui.errorRecarga { MensajeError(texto: e) }
 
+                if let datos = ui.datos {
+                    if datos.jornadas.isEmpty {
+                        Tarjeta { Vacio(titulo: TextosRegistrosKt.SIN_REGISTROS) }
+                    } else {
+                        // Jornadas agrupadas por semana (B2), de la más reciente a la más antigua.
+                        ForEach(Array(TextosRegistrosKt.agruparPorSemana(jornadas: datos.jornadas).enumerated()), id: \.offset) { _, semana in
+                            if !semana.titulo.isEmpty {
+                                Text(semana.titulo).font(.ac(.subheadline, .semibold)).foregroundStyle(Color.acTexto3)
+                                    .padding(.top, Espacio.s)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            ForEach(Array(semana.jornadas.enumerated()), id: \.offset) { _, j in
+                                TarjetaJornada(j: j, alCorregir: { p.vm.abrirCorreccion(marcaje: $0) }, alVerDetalle: { detalle = $0 })
+                            }
+                        }
+                    }
+                    // Rechazados por quien administra (C8): fuera de las jornadas, con su motivo y la acción de corregir.
+                    if !datos.rechazados.isEmpty { ListaRechazados(rechazados: datos.rechazados) { p.vm.abrirCorreccion(marcaje: $0) } }
+                } else if let error = ui.errorCarga {
+                    AvisoTono(t: TextoConTono(texto: error, tono: .error))
+                    BotonReintentar(alPulsar: p.vm.reintentar)
+                } else {
+                    EsqueletoLista(descripcion: TextosRegistrosKt.CARGANDO_REGISTROS)
+                }
+
+                // Solicitudes de corrección con su estado, al final (B2).
                 if !ui.correcciones.isEmpty {
                     Text(TextosRegistrosKt.MIS_CORRECCIONES).font(.ac(.headline, .semibold)).accessibilityAddTraits(.isHeader)
                     Tarjeta {
@@ -41,25 +106,9 @@ struct RegistrosView: View {
                         }
                     }
                 }
-
-                if let datos = ui.datos {
-                    if datos.jornadas.isEmpty {
-                        Tarjeta { Text(TextosRegistrosKt.SIN_REGISTROS).font(.ac(.body, .semibold)).padding(.vertical, Espacio.m) }
-                    } else {
-                        ForEach(Array(datos.jornadas.enumerated()), id: \.offset) { _, j in
-                            TarjetaJornada(j: j) { p.vm.abrirCorreccion(marcaje: $0) }
-                        }
-                    }
-                    // Rechazados por quien administra (C8): fuera de las jornadas, con su motivo y la acción de corregir.
-                    if !datos.rechazados.isEmpty { ListaRechazados(rechazados: datos.rechazados) { p.vm.abrirCorreccion(marcaje: $0) } }
-                } else if let error = ui.errorCarga {
-                    AvisoTono(t: TextoConTono(texto: error, tono: .error))
-                    BotonReintentar(alPulsar: p.vm.reintentar)
-                } else {
-                    HStack(spacing: Espacio.m) { ProgressView(); Text(TextosRegistrosKt.CARGANDO_REGISTROS).foregroundStyle(Color.acTexto3) }
-                }
             }
             .padding(Espacio.xl)
+            .entradaPantalla()
         }
         .background(Color.acFondo)
         .navigationTitle(TextosRegistrosKt.TITULO_REGISTROS)
@@ -71,6 +120,60 @@ struct RegistrosView: View {
         .sheet(isPresented: Binding(get: { p.ui.formulario != nil }, set: { if !$0 { p.vm.cerrarCorreccion() } })) {
             if let f = p.ui.formulario { HojaCorreccion(f: f, vm: p.vm) }
         }
+        .sheet(isPresented: Binding(get: { detalle != nil }, set: { if !$0 { detalle = nil } })) {
+            if let m = detalle { HojaDetalleMarcaje(m: m) }
+        }
+        .sheet(isPresented: $eligiendoRango, onDismiss: { p.vm.descartarErrorRango() }) {
+            HojaRango(p: p)
+        }
+    }
+}
+
+/// Rango libre de fechas (C8): dos selectores nativos en una hoja, hasta 62 días y sin fechas futuras.
+private struct HojaRango: View {
+    @ObservedObject var p: Pantalla<RegistrosViewModel, RegistrosUi>
+    @Environment(\.dismiss) private var cerrar
+    @State private var desde = Date()
+    @State private var hasta = Date()
+
+    var body: some View {
+        let minima = fechaDe(p.vm.fechaMinimaRango)
+        let maxima = fechaDe(p.vm.fechaMaximaRango)
+        NavigationStack {
+            Form {
+                Section {
+                    Text(TextosRegistrosKt.RANGO_AYUDA).font(.ac(.callout)).foregroundStyle(Color.acTexto3)
+                }
+                Section {
+                    DatePicker(TextosRegistrosKt.RANGO_DESDE, selection: $desde, in: minima...maxima, displayedComponents: .date)
+                    DatePicker(TextosRegistrosKt.RANGO_HASTA, selection: $hasta, in: minima...maxima, displayedComponents: .date)
+                }
+                .environment(\.timeZone, zona)
+            }
+            // Botón fijo abajo con el patrón lima (D9); el error va encima, siempre a la vista.
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: Espacio.s) {
+                    if let e = p.ui.errorRango { MensajeError(texto: e) }
+                    BotonPrincipal(texto: TextosRegistrosKt.RANGO_APLICAR) {
+                        if p.vm.elegirRango(desde: texto(desde, "yyyy-MM-dd"), hasta: texto(hasta, "yyyy-MM-dd")) { cerrar() }
+                    }
+                }
+                .padding(.horizontal, Espacio.xl)
+                .padding(.vertical, Espacio.m)
+                .background(Color.acFondo)
+            }
+            .navigationTitle(TextosRegistrosKt.TITULO_ELEGIR_RANGO)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(TextosRegistrosKt.RANGO_CANCELAR) { cerrar() } }
+            }
+            .tint(Color.acTexto)
+        }
+        .onAppear {
+            desde = fechaDe(p.ui.desde)
+            hasta = fechaDe(p.ui.hasta)
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -94,24 +197,26 @@ private struct FilaCorreccion: View {
 private struct TarjetaJornada: View {
     let j: JornadaDia
     let alCorregir: (Marcaje) -> Void
+    let alVerDetalle: (Marcaje) -> Void
     var body: some View {
         Tarjeta {
             VStack(alignment: .leading, spacing: 4) {
                 Text(TextosRegistrosKt.fechaCorta(fecha: j.fecha).capitalizandoPrimera).font(.ac(.body, .bold)).accessibilityAddTraits(.isHeader)
-                Text(TextosRegistrosKt.textoJornada(j: j, de24: usa24Horas)).font(.ac(.callout)).foregroundStyle(Color.acTexto3)
+                Text(TextosRegistrosKt.textoJornada(j: j, de24: usa24Horas)).font(.acEtiqueta()).foregroundStyle(Color.acTexto3)
                 let etiquetas = TextosRegistrosKt.etiquetasJornada(j: j)
                 if !etiquetas.isEmpty {
-                    HStack { ForEach(Array(etiquetas.enumerated()), id: \.offset) { _, e in Etiqueta(t: e) } }
+                    // Las etiquetas se envuelven a otra línea si no caben, como en Android (A6).
+                    Envuelto { ForEach(Array(etiquetas.enumerated()), id: \.offset) { _, e in Etiqueta(t: e) } }
                 }
             }
             .padding(.vertical, Espacio.s)
             Divider()
             ForEach(Array(j.marcajes.enumerated()), id: \.offset) { _, m in
-                Registro(m: m) {
+                Registro(m: m, alTocar: { alVerDetalle(m) }) {
                     // Más de 31 días: el servidor ya no acepta la corrección, así que no se ofrece.
                     if TextosRegistrosKt.esCorregible(m: m, ahoraMs: Int64(Date().timeIntervalSince1970 * 1000)) {
                         Button { alCorregir(m) } label: { Image(systemName: "pencil").frame(width: Altura.tactil, height: Altura.tactil) }
-                            .foregroundStyle(Color.acTexto3)
+                            .buttonStyle(EstiloBotonAC(variante: .icono))
                             .accessibilityLabel(TextosRegistrosKt.etiquetaCorregir(m: m, de24: usa24Horas))
                     }
                 }
@@ -188,17 +293,18 @@ private struct HojaCorreccion: View {
                 }
             }
             .disabled(f.enviando)
+            // «Enviar» fijo abajo con el patrón lima (D9), siempre visible sobre el teclado.
+            .safeAreaInset(edge: .bottom) {
+                BotonPrincipal(texto: TextosRegistrosKt.CORRECCION_ENVIAR, cargando: f.enviando) { vm.enviarCorreccion() }
+                    .accessibilityLabel(f.enviando ? TextosRegistrosKt.CORRECCION_ENVIANDO : TextosRegistrosKt.CORRECCION_ENVIAR)
+                    .padding(.horizontal, Espacio.xl)
+                    .padding(.vertical, Espacio.m)
+                    .background(Color.acFondo)
+            }
             .navigationTitle(f.titulo)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(TextosRegistrosKt.CORRECCION_CANCELAR) { vm.cerrarCorreccion() }.disabled(f.enviando) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if f.enviando {
-                        ProgressView().accessibilityLabel(TextosRegistrosKt.CORRECCION_ENVIANDO)
-                    } else {
-                        Button(TextosRegistrosKt.CORRECCION_ENVIAR) { vm.enviarCorreccion() }.font(.ac(.body, .semibold))
-                    }
-                }
             }
             .tint(Color.acTexto)
         }

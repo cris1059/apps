@@ -25,6 +25,7 @@ DerivedData/
 *.p12
 *.mobileprovision
 *.p8
+keystore.properties
 google-services.json
 GoogleService-Info.plist
 .env

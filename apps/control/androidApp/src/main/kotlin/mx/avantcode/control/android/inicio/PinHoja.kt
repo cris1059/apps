@@ -57,7 +57,7 @@ internal fun PinHoja(vm: PinViewModel, sinContrasena: Boolean, alCrearContrasena
     // TODO(material3): pasar a rememberBottomSheetState cuando se estabilice; hoy solo marca deprecación.
     @Suppress("DEPRECATION")
     val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = cerrar, sheetState = hoja) {
+    ModalBottomSheet(onDismissRequest = cerrar, sheetState = hoja, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = mx.avantcode.core.designsystem.RadiosAC.hoja.dp, topEnd = mx.avantcode.core.designsystem.RadiosAC.hoja.dp)) {
         // El botón queda fijo abajo, siempre visible sobre el teclado; el formulario se desplaza arriba.
         Column(
             Modifier

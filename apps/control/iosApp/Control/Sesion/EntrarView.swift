@@ -20,6 +20,7 @@ struct EntrarView: View {
             BotonTexto(texto: TextosSesionKt.BOTON_OLVIDE) { olvide = true }
             // Tableta de la sucursal: se activa con el código de «Kioscos y dispositivos».
             BotonTexto(texto: TextosSesionKt.BOTON_USAR_KIOSCO, alPulsar: ControlViewModels.shared.modoKiosco().empezarActivacion)
+            EnlacesLegales()
         }
         .sheet(isPresented: $olvide) { HojaOlvide() }
     }
@@ -28,6 +29,7 @@ struct EntrarView: View {
 /// «¿Olvidaste tu contraseña?»: los dos casos de la web (equipo o dueño).
 private struct HojaOlvide: View {
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.openURL) private var abrir
 
     var body: some View {
         ScrollView {
@@ -37,13 +39,11 @@ private struct HojaOlvide: View {
                 Text(TextosSesionKt.TEXTO_OLVIDE_EQUIPO).foregroundStyle(Color.acTexto)
                 Text(TextosSesionKt.TEXTO_OLVIDE_DUENO).foregroundStyle(Color.acTexto)
                 if let correo = URL(string: "mailto:\(TextosSesionKt.CORREO_CONTACTO)") {
-                    Link(destination: correo) {
+                    Button { abrir(correo) } label: {
                         Text(TextosSesionKt.BOTON_ESCRIBIR_CONTACTO).font(.ac(.body, .semibold))
                             .frame(maxWidth: .infinity, minHeight: Altura.boton)
-                            .contentShape(Capsule())
                     }
-                    .foregroundStyle(Color.acTexto)
-                    .overlay(Capsule().stroke(Color.acBorde))
+                    .buttonStyle(EstiloBotonAC(variante: .secundario))
                 }
                 BotonPrincipal(texto: TextosSesionKt.BOTON_VOLVER_ENTRAR) { cerrar() }
             }
@@ -51,5 +51,6 @@ private struct HojaOlvide: View {
         }
         .background(Color.acFondo.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+        .presentationCornerRadius(Radio.hoja)
     }
 }

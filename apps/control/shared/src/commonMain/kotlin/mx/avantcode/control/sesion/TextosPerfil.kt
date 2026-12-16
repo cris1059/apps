@@ -7,6 +7,11 @@ package mx.avantcode.control.sesion
 
 // Perfil
 const val TITULO_PERFIL = "Perfil"
+
+/** Encabezados de las secciones de Perfil (B4). */
+const val PERFIL_SECCION_CUENTA = "Cuenta"
+const val PERFIL_SECCION_SEGURIDAD = "Seguridad"
+const val PERFIL_SECCION_LEGAL = "Legal"
 const val ETIQUETA_NOMBRE = "Nombre"
 const val ETIQUETA_ROL = "Rol"
 const val ETIQUETA_PUESTO = "Puesto"

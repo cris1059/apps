@@ -67,3 +67,11 @@ const val ERROR_NO_COINCIDE = "No coincide con la nueva contraseña."
 const val BOTON_GUARDAR_CONTRASENA = "Guardar contraseña"
 const val BOTON_SALIR = "Salir"
 const val BOTON_CANCELAR = "Cancelar"
+
+// Errores 403 de la empresa: texto propio, sin mencionar contratación ni planes (regla 3.1.1 de App Store).
+const val CODIGO_PRUEBA_TERMINADA = "PRUEBA_TERMINADA"
+const val CODIGO_EMPRESA_SUSPENDIDA = "EMPRESA_SUSPENDIDA"
+const val TEXTO_PRUEBA_TERMINADA =
+    "La prueba de AvantCode Control de tu empresa terminó. Para seguir usándolo, habla con quien administra tu empresa."
+const val TEXTO_EMPRESA_SUSPENDIDA =
+    "El acceso de tu empresa a AvantCode Control está suspendido. Habla con quien administra tu empresa."
