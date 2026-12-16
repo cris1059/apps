@@ -26,7 +26,9 @@ import mx.avantcode.control.jornada.TipoMarcaje
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.jornada.ZONA_EMPRESA
 import mx.avantcode.control.jornada.duracion
+import mx.avantcode.control.jornada.textoCompartirPeriodo
 import mx.avantcode.control.jornada.textoRango
+import mx.avantcode.control.jornada.validarRango
 import mx.avantcode.control.sesion.SesionControl
 import mx.avantcode.control.sesion.mensajeDe
 import mx.avantcode.core.common.Resultado
@@ -66,12 +68,24 @@ data class RegistrosUi(
     val formulario: FormCorreccion? = null,
     /** El periodo llega hasta hoy: no hay «siguiente». */
     val enHoy: Boolean = true,
+    /** El rango lo eligió la persona (C8), no son los 14 días de las flechas. */
+    val rangoLibre: Boolean = false,
+    /** Por qué no se aplicó el rango elegido (p. ej. más de 62 días); se muestra en la hoja del selector. */
+    val errorRango: String? = null,
 ) {
     val cargando: Boolean get() = datos == null && errorCarga == null
     val rango: String get() = textoRango(desde, hasta)
     val minutosTotales: Int get() = datos?.jornadas?.sumOf { it.resumen.minutosTrabajados } ?: 0
+    /** Cifra «Jornadas» del periodo (A4); `null` mientras no hay datos. */
+    val cifraJornadas: String? get() = datos?.jornadas?.size?.toString()
+    /** Cifra «Horas trabajadas» del periodo (A4). */
+    val cifraHoras: String? get() = datos?.let { duracion(minutosTotales) }
     val resumenPeriodo: String?
         get() = datos?.jornadas?.size?.let { n -> "$n ${if (n == 1) "jornada" else "jornadas"} · ${duracion(minutosTotales)} trabajadas" }
+
+    /** Texto para compartir el periodo (D5); `null` sin datos o sin jornadas (no se muestra el botón). */
+    fun textoParaCompartir(de24: Boolean): String? =
+        datos?.jornadas?.takeIf { it.isNotEmpty() }?.let { textoCompartirPeriodo(desde, hasta, it, de24) }
 }
 
 /**
@@ -110,7 +124,7 @@ class RegistrosViewModel internal constructor(
             val c = correcciones.await()
             _ui.update { u ->
                 // Si mientras tanto cambió el periodo, esta respuesta ya no aplica.
-                if (u.desde != s.desde) return@update u.copy(recargando = false)
+                if (u.desde != s.desde || u.hasta != s.hasta) return@update u.copy(recargando = false)
                 var n = u.copy(recargando = false)
                 when (r) {
                     // La más reciente arriba, como la web.
@@ -126,7 +140,7 @@ class RegistrosViewModel internal constructor(
                 n
             }
             (r as? Resultado.Fallo)?.let { sesion.manejarVencida(it.error) }
-            if (_ui.value.desde != s.desde) cargar()
+            if (_ui.value.desde != s.desde || _ui.value.hasta != s.hasta) cargar()
         }
     }
 
@@ -147,6 +161,39 @@ class RegistrosViewModel internal constructor(
         val tope = hoy()
         // Si hay una carga en curso, al terminar ve que cambió el periodo y carga el nuevo.
         _ui.update { periodo(if (hasta > tope) tope else hasta).copy(correcciones = it.correcciones, recargando = it.recargando) }
+        cargar()
+    }
+
+    // ---------- Rango libre (C8) ----------
+
+    /** Límites del selector: hasta hoy y, hacia atrás, un año. */
+    val fechaMaximaRango: String get() = hoy().toString()
+    val fechaMinimaRango: String get() = hoy().minus(DatePeriod(days = 365)).toString()
+
+    /**
+     * Aplica el rango elegido («AAAA-MM-DD»). Si no es válido, deja el mensaje en `errorRango`,
+     * no cambia el periodo y regresa `false` (la hoja sigue abierta).
+     */
+    fun elegirRango(desde: String, hasta: String): Boolean {
+        val error = validarRango(desde, hasta, hoy())
+        if (error != null) {
+            _ui.update { it.copy(errorRango = error) }
+            return false
+        }
+        val (a, b) = if (desde <= hasta) desde to hasta else hasta to desde
+        _ui.update {
+            RegistrosUi(desde = a, hasta = b, enHoy = LocalDate.parse(b) >= hoy(), rangoLibre = true)
+                .copy(correcciones = it.correcciones, recargando = it.recargando)
+        }
+        cargar()
+        return true
+    }
+
+    fun descartarErrorRango() = _ui.update { it.copy(errorRango = null) }
+
+    /** Regresa a los últimos 14 días. */
+    fun volverAlPeriodo() {
+        _ui.update { periodo(hoy()).copy(correcciones = it.correcciones, recargando = it.recargando) }
         cargar()
     }
 

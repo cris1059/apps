@@ -111,10 +111,10 @@ class RenovacionSesion internal constructor(
                 when (val e = r.error) {
                     is AppError.NoAutorizado -> {
                         borrar()
-                        alTerminar(e.mensaje)
+                        alTerminar(textoDelServidor(e.codigo, e.mensaje))
                     }
                     // Empresa suspendida, prueba terminada…: lo mismo que al abrir la app con ese código.
-                    is AppError.Servidor if e.estado == 403 -> alTerminar(e.mensaje)
+                    is AppError.Servidor if e.estado == 403 -> alTerminar(textoDelServidor(e.codigo, e.mensaje))
                     else -> Unit
                 }
                 null

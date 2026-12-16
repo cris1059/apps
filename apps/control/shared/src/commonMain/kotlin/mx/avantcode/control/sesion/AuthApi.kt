@@ -30,4 +30,16 @@ internal class AuthApi(private val cliente: HttpClient) {
 
     suspend fun cambiarPin(pin: String, contrasena: String): Resultado<RespuestaPin> =
         llamar { cliente.post("cuenta/pin") { setBody(CuerpoPin(pin, contrasena)) } }
+
+    /** Genera el secreto TOTP: `{ secreto, enlace }` (`otpauth://…` para el QR). 400 `YA_ACTIVA`. */
+    suspend fun iniciarDosPasos(): Resultado<RespuestaIniciarDosPasos> =
+        llamar { cliente.post("cuenta/dos-pasos/iniciar") }
+
+    /** La activa y devuelve los códigos de respaldo (se ven una sola vez). 400 `CODIGO_INCORRECTO` / `YA_ACTIVA`. */
+    suspend fun confirmarDosPasos(codigo: String): Resultado<RespuestaConfirmarDosPasos> =
+        llamar { cliente.post("cuenta/dos-pasos/confirmar") { setBody(CuerpoCodigoDosPasos(codigo)) } }
+
+    /** 400 `DATOS_INCORRECTOS` (contraseña o código) / `NO_ACTIVA`. */
+    suspend fun desactivarDosPasos(contrasena: String?, codigo: String): Resultado<RespuestaOk> =
+        llamar { cliente.post("cuenta/dos-pasos/desactivar") { setBody(CuerpoDesactivarDosPasos(contrasena, codigo)) } }
 }

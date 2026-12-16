@@ -1,5 +1,8 @@
 package mx.avantcode.control.android.tema
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
@@ -12,8 +15,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import mx.avantcode.control.android.R
 import mx.avantcode.core.designsystem.ColoresAC
+import mx.avantcode.core.designsystem.MovimientoAC
+import mx.avantcode.core.designsystem.OpacidadesAC
+import mx.avantcode.core.designsystem.OpacidadesInsigniaAC
+import mx.avantcode.core.designsystem.InsigniasAC
 
 private fun c(argb: Long) = Color(argb.toInt())
+
+/** Color de un token ARGB de `core:designsystem`. */
+internal fun colorAC(argb: Long) = Color(argb.toInt())
+
+/** `--ac-ease` de la web: `cubic-bezier(.22,.61,.36,1)` (A1). */
+val CurvaAC = CubicBezierEasing(MovimientoAC.curvaX1, MovimientoAC.curvaY1, MovimientoAC.curvaX2, MovimientoAC.curvaY2)
+
+/** Animación de [ms] milisegundos con la curva de la marca. */
+fun <T> tweenAC(ms: Int): TweenSpec<T> = tween(ms, easing = CurvaAC)
+
+/** Fondo y texto de una insignia (A1). */
+data class ColoresInsignia(val fondo: Color, val texto: Color)
+
+object InsigniaTono {
+    val exito = ColoresInsignia(colorAC(InsigniasAC.exitoFondo), colorAC(InsigniasAC.exitoTexto))
+    val aviso = ColoresInsignia(colorAC(InsigniasAC.avisoFondo), colorAC(InsigniasAC.avisoTexto))
+    val error = ColoresInsignia(colorAC(InsigniasAC.errorFondo), colorAC(InsigniasAC.errorTexto))
+    val info = ColoresInsignia(colorAC(InsigniasAC.infoFondo), colorAC(InsigniasAC.infoTexto))
+    val neutra = ColoresInsignia(colorAC(ColoresAC.negro).copy(alpha = OpacidadesInsigniaAC.neutraFondo), colorAC(InsigniasAC.neutraTexto))
+}
+
+/** Lima al 20 % para lo no leído (A1). */
+val LimaNoLeido: Color get() = colorAC(ColoresAC.lima).copy(alpha = OpacidadesAC.limaNoLeido)
+val LimaPresionado: Color get() = colorAC(ColoresAC.lima).copy(alpha = OpacidadesAC.limaPresionado)
+
+/** Texto sobre fondo oscuro: blanco al .62 y al .36 (A1). */
+val TextoOscuroSecundario: Color get() = colorAC(ColoresAC.blanco).copy(alpha = OpacidadesAC.textoOscuroSecundario)
+val TextoOscuroTerciario: Color get() = colorAC(ColoresAC.blanco).copy(alpha = OpacidadesAC.textoOscuroTerciario)
 
 /** Inter: cuerpo, etiquetas y botones. */
 val FamiliaInter = FontFamily(

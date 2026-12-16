@@ -49,7 +49,13 @@ data class Correccion(
     @SerialName("resuelta_en") val resueltaEn: String? = null,
     @SerialName("creada_en") val creadaEn: String? = null,
     val original: Marcaje? = null,
+    /** Quién la pidió: solo en `GET /jornada/correcciones` (vista de quien administra, D7). */
+    val persona: PersonaRef? = null,
 )
+
+/** `{id, nombre}` de una persona del equipo. */
+@Serializable
+data class PersonaRef(val id: Int, val nombre: String)
 
 @Serializable
 internal data class ListaCorrecciones(val correcciones: List<Correccion> = emptyList())

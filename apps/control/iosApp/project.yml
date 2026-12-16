@@ -10,11 +10,13 @@ options:
 configs:
   Debug: debug       # backend de producción (como el sabor prod de Android)
   Local: debug       # backend local (localhost:5200 en el simulador)
+  LocalRelease: release  # backend local con el build optimizado (SP-06): probar release sin tocar producción
   Release: release
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    # Versión de la app: solo aquí (P24). El build entero solo sube; App Store Connect rechaza uno repetido.
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -35,6 +37,11 @@ settings:
       PRODUCT_BUNDLE_IDENTIFIER: mx.avantcode.control.local
       NOMBRE_APP: Control Local
       KOTLIN_FRAMEWORK_BUILD_TYPE: debug
+    LocalRelease:
+      AMBIENTE: LOCAL
+      PRODUCT_BUNDLE_IDENTIFIER: mx.avantcode.control.local
+      NOMBRE_APP: Control Local
+      KOTLIN_FRAMEWORK_BUILD_TYPE: release
     Release:
       AMBIENTE: PROD
       PRODUCT_BUNDLE_IDENTIFIER: mx.avantcode.control
@@ -107,4 +114,13 @@ schemes:
       config: Local
     test:
       config: Local
+      targets: [ControlUITests]
+  Control Local Release:
+    build:
+      targets:
+        Control: all
+    run:
+      config: LocalRelease
+    test:
+      config: LocalRelease
       targets: [ControlUITests]

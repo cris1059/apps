@@ -126,10 +126,12 @@ struct Campo: View {
     /// Foco propio, para cuando la pantalla no pasa el suyo.
     @FocusState private var enfocado: Bool
 
+    private var estaEnfocado: Bool { foco.map { $0.wrappedValue == id } ?? enfocado }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Espacio.xs) {
             // El lector de pantalla ya lee la etiqueta en el campo: aquí se oculta para no repetirla.
-            Text(etiqueta).font(.ac(.subheadline, .medium)).foregroundStyle(Color.acTexto).accessibilityHidden(true)
+            Text(etiqueta).font(.acEtiqueta(.medium)).foregroundStyle(Color.acTexto).accessibilityHidden(true)
             HStack(spacing: Espacio.xs) {
                 Group {
                     if secreto && !visible {
@@ -163,8 +165,12 @@ struct Campo: View {
             }
             .padding(.leading, Espacio.l)
             .padding(.trailing, secreto ? Espacio.xs : Espacio.l)
-            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.chico))
-            .overlay(RoundedRectangle(cornerRadius: Radio.chico).stroke(esError ? Color.acError : Color.acBorde))
+            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.campo))
+            // Borde negro al enfocar, como Android (A6).
+            .overlay(
+                RoundedRectangle(cornerRadius: Radio.campo)
+                    .stroke(esError ? Color.acError : (estaEnfocado ? Color.acNegro : Color.acBorde), lineWidth: estaEnfocado || esError ? 2 : 1)
+            )
             if let ayuda {
                 Text(ayuda).font(.ac(.footnote)).foregroundStyle(esError ? Color.acError : Color.acTexto3)
             }
@@ -205,12 +211,12 @@ struct BotonPrincipal: View {
     var body: some View {
         Button(action: alPulsar) {
             HStack {
-                if cargando { ProgressView().tint(Color.acBlanco) } else { Text(texto).font(.ac(.body, .semibold)) }
+                if cargando { ProgressView() } else { Text(texto).font(.ac(.body, .semibold)) }
             }
             .frame(maxWidth: .infinity, minHeight: Altura.boton)
         }
-        .foregroundStyle(Color.acBlanco)
-        .background(Color.acNegro.opacity(habilitado && !cargando ? 1 : Opacidad.deshabilitado), in: Capsule())
+        // El fondo y el estado presionado (lima) van dentro del estilo; `atenuar` apagado mientras carga.
+        .buttonStyle(EstiloBotonAC(atenuar: !cargando))
         .disabled(!habilitado || cargando)
     }
 }
@@ -221,9 +227,34 @@ struct BotonTexto: View {
     var body: some View {
         // Toda la franja es tocable y mide al menos 44 pt.
         Button(action: alPulsar) {
-            Text(texto).frame(maxWidth: .infinity, minHeight: Altura.tactil).contentShape(Rectangle())
+            Text(texto).frame(minHeight: Altura.tactil)
         }
-        .foregroundStyle(Color.acTexto)
+        .buttonStyle(EstiloEnlaceAC())
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Pie discreto con el aviso de privacidad y los términos (Entrar y Perfil). Cada enlace mide al menos 44 pt.
+struct EnlacesLegales: View {
+    var body: some View {
+        HStack(spacing: Espacio.s) {
+            enlace(TextosComunesKt.ROTULO_AVISO_PRIVACIDAD, TextosComunesKt.URL_AVISO_PRIVACIDAD)
+            enlace(TextosComunesKt.ROTULO_TERMINOS, TextosComunesKt.URL_TERMINOS)
+        }
+    }
+
+    @ViewBuilder
+    private func enlace(_ rotulo: String, _ url: String) -> some View {
+        if let destino = URL(string: url) {
+            Link(destination: destino) {
+                Text(rotulo).font(.ac(.footnote)).multilineTextAlignment(.center)
+                    .frame(minHeight: Altura.tactil)
+            }
+            .buttonStyle(EstiloEnlaceAC())
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(rotulo)
+            .accessibilityAddTraits(.isLink)
+        }
     }
 }
 
@@ -234,7 +265,7 @@ struct BotonReintentar: View {
         Button(action: alPulsar) {
             Text(TextosComunesKt.BOTON_REINTENTAR).frame(maxWidth: .infinity, minHeight: Altura.boton)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(EstiloBotonAC(variante: .secundario))
     }
 }
 
@@ -249,7 +280,7 @@ struct MensajeError: View {
     var body: some View {
         if let texto {
             Text(texto)
-                .font(.ac(.callout))
+                .font(.acEtiqueta())
                 .foregroundStyle(Color.acError)
                 .padding(Espacio.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -278,7 +309,39 @@ struct Tarjeta<Contenido: View>: View {
             .padding(.horizontal, Espacio.l)
             .padding(.vertical, Espacio.s)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.grande))
+            .tarjetaAC()
+    }
+}
+
+/// Cifra de la web (`Cifra.jsx`, A4): etiqueta de 13 en gris, valor de 28 SemiBold con números tabulares y detalle de 12.5.
+struct Cifra: View {
+    let etiqueta: String
+    let valor: String
+    var detalle: String? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(etiqueta).font(.ac(13, relativeTo: .footnote, .medium)).foregroundStyle(Color.acTexto3)
+            Text(valor).font(.ac(28, relativeTo: .title, .semibold)).monospacedDigit().foregroundStyle(Color.acTexto)
+            if let detalle { Text(detalle).font(.ac(12.5, relativeTo: .caption)).foregroundStyle(Color.acTexto3) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Estado vacío centrado con aire vertical (A4).
+struct Vacio: View {
+    let titulo: String
+    var texto: String? = nil
+    var body: some View {
+        VStack(spacing: Espacio.xs) {
+            Text(titulo).font(.ac(.body, .semibold)).foregroundStyle(Color.acTexto)
+            if let texto { Text(texto).font(.ac(.footnote)).foregroundStyle(Color.acTexto3) }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Espacio.xxl)
+        .accessibilityElement(children: .combine)
     }
 }
 

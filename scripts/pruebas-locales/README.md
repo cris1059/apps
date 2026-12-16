@@ -18,7 +18,7 @@ Las apps usan el sabor/esquema **local** (Android `mx.avantcode.control.local` c
 |---|---|---|
 | `dueno@ejemplo.mx` | dueño | Panel web: personas, sucursales, kioscos |
 | `admin@ejemplo.mx` | administrador | Preferencias de avisos, resolver correcciones |
-| `empleado1@ejemplo.mx` | empleado (app y kiosco) | Marcaje, correcciones |
+| `empleado1@ejemplo.mx` | empleado (app y kiosco) | Marcaje, correcciones, actividades (la siembra le crea 3) |
 | `empleado2@ejemplo.mx` | empleado con dos pasos | 2FA (`codigo-2fa.js`) |
 | `empleado3@ejemplo.mx` | empleado (solo app), contraseña temporal | Primer acceso |
 | `empleado4@ejemplo.mx` | empleado (solo kiosco) | QR del kiosco |
@@ -38,7 +38,7 @@ xcodebuild -project apps/control/iosApp/Control.xcodeproj -scheme "Control Local
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:ControlUITests/FlujoEmpresaDemoUITests test
 ```
 
-`testModoKiosco` activa el kiosco con ese código, marca con 105 + PIN 2580 (Administrador Demo; el PIN se fijó al probar) y sale del modo kiosco. Cada código sirve una sola vez.
+`testModoKiosco` activa el kiosco con ese código, marca con 105 + PIN 2580 (Administrador Demo; la siembra fija los PIN: 101 → 1357, 104 → 2468, 105 → 2580) y sale del modo kiosco. Cada código sirve una sola vez.
 
 ## Probar el modo kiosco a mano
 1. `node scripts/pruebas-locales/nuevo-kiosco.js` → código de 8 caracteres.

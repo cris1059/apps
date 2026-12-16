@@ -1,7 +1,9 @@
 package mx.avantcode.control.android.avisos
 
+import mx.avantcode.control.android.comun.BotonAC
+import mx.avantcode.control.android.comun.VarianteBoton
+import mx.avantcode.control.android.comun.filaPresionable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,6 +35,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.avantcode.control.android.comun.BotonReintentar
+import mx.avantcode.control.android.comun.Vacio
+import mx.avantcode.control.android.comun.EsqueletoLista
+import mx.avantcode.control.avisos.AVISO_MARCAR_LEIDO
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import mx.avantcode.control.android.tema.LimaNoLeido
+import androidx.compose.ui.graphics.Color
 import mx.avantcode.control.android.inicio.Tarjeta
 import mx.avantcode.control.android.comun.Titulo
 import mx.avantcode.control.android.jornada.Aviso
@@ -55,6 +71,8 @@ import mx.avantcode.control.jornada.TextoConTono
 import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.ui.AvisosViewModel
 import mx.avantcode.core.designsystem.AlturasAC
+import mx.avantcode.control.avisos.accionAviso
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import mx.avantcode.core.designsystem.EspaciadoAC
 
 /** Pestaña Avisos (SP-04). [alIr] cambia de pestaña cuando el aviso lleva a Hoy o a Registros. */
@@ -62,10 +80,11 @@ import mx.avantcode.core.designsystem.EspaciadoAC
 fun AvisosContenido(vm: AvisosViewModel, alIr: (DestinoAviso) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val navegador = LocalUriHandler.current
+    val de24 = DateFormat.is24HourFormat(LocalContext.current)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { Titulo(AVISOS_TITULO) }
-        if (ui.noLeidos > 0) TextButton(onClick = vm::marcarTodos) { Text(AVISOS_MARCAR_TODOS) }
+        if (ui.noLeidos > 0) BotonAC(vm::marcarTodos, variante = VarianteBoton.Secundario) { Text(AVISOS_MARCAR_TODOS) }
     }
     ui.aviso?.let { Aviso(it) }
     ui.errorRecarga?.let { Aviso(TextoConTono(it, Tono.ERROR)) }
@@ -76,29 +95,32 @@ fun AvisosContenido(vm: AvisosViewModel, alIr: (DestinoAviso) -> Unit) {
             Aviso(TextoConTono(ui.errorCarga!!, Tono.ERROR))
             BotonReintentar(vm::reintentar)
         }
-        avisos == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text(AVISOS_CARGANDO, modifier = Modifier.padding(start = EspaciadoAC.m.dp))
-        }
-        avisos.isEmpty() -> Tarjeta {
-            Column(Modifier.padding(vertical = EspaciadoAC.m.dp)) {
-                Text(AVISOS_VACIO_TITULO, fontWeight = FontWeight.SemiBold)
-                Text(
-                    AVISOS_VACIO_TEXTO,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        else -> Tarjeta {
-            avisos.forEachIndexed { i, a ->
-                if (i > 0) HorizontalDivider()
-                FilaAviso(a, vm.hace(a)) {
-                    vm.abrir(a)
-                    when (val d = vm.destino(a)) {
-                        is DestinoAviso.Web -> navegador.openUri(d.url)
-                        null -> Unit
-                        else -> alIr(d)
+        // E3: filas fantasma con brillo mientras carga.
+        avisos == null -> EsqueletoLista(AVISOS_CARGANDO, filas = 4)
+        avisos.isEmpty() -> Tarjeta { Vacio(AVISOS_VACIO_TITULO, AVISOS_VACIO_TEXTO) }
+        // E5: «Hoy» y «Anteriores», cada grupo en su tarjeta.
+        else -> vm.grupos(avisos).forEach { g ->
+            Text(
+                g.titulo,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = EspaciadoAC.s.dp).semantics { heading() },
+            )
+            Tarjeta {
+                g.avisos.forEachIndexed { i, a ->
+                    if (i > 0) HorizontalDivider()
+                    key(a.id) {
+                        FilaDeslizable(a, alMarcarLeido = { vm.marcarLeido(a) }) {
+                            FilaAviso(a, vm.hace(a), vm.texto(a, de24), accionAviso(vm.destino(a)), alMarcarLeido = { vm.marcarLeido(a) }) {
+                                vm.abrir(a)
+                                when (val d = vm.destino(a)) {
+                                    is DestinoAviso.Web -> navegador.openUri(d.url)
+                                    null -> Unit
+                                    else -> alIr(d)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -141,13 +163,48 @@ fun AvisosContenido(vm: AvisosViewModel, alIr: (DestinoAviso) -> Unit) {
     }
 }
 
+/**
+ * Deslizar un aviso no leído hacia la izquierda lo marca como leído (E4): se revela la acción con su ícono y la fila
+ * vuelve a su lugar (no se quita de la lista). Los leídos no se deslizan.
+ */
 @Composable
-private fun FilaAviso(a: AvisoModelo, cuando: String, alPulsar: () -> Unit) = Row(
+private fun FilaDeslizable(a: AvisoModelo, alMarcarLeido: () -> Unit, contenido: @Composable () -> Unit) {
+    if (a.leido) return contenido()
+    val estado = rememberSwipeToDismissBoxState()
+    val alcance = rememberCoroutineScope()
+    SwipeToDismissBox(
+        state = estado,
+        enableDismissFromStartToEnd = false,
+        onDismiss = {
+            alMarcarLeido()
+            alcance.launch { estado.reset() }
+        },
+        backgroundContent = {
+            Row(
+                Modifier.fillMaxSize().background(LimaNoLeido).padding(horizontal = EspaciadoAC.l.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(AVISO_MARCAR_LEIDO, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Filled.Done, null, Modifier.padding(start = EspaciadoAC.s.dp).size(20.dp))
+            }
+        },
+    ) { Box(Modifier.background(MaterialTheme.colorScheme.surface)) { contenido() } }
+}
+
+@Composable
+private fun FilaAviso(a: AvisoModelo, cuando: String, texto: String, accion: String?, alMarcarLeido: () -> Unit, alPulsar: () -> Unit) = Row(
     Modifier
         .fillMaxWidth()
-        .clickable(role = Role.Button, onClick = alPulsar)
+        // Lo no leído lleva lima al 20 % además del punto (A4).
+        .background(if (a.leido) Color.Transparent else LimaNoLeido)
+        .filaPresionable(alPulsar)
         .padding(vertical = EspaciadoAC.m.dp)
-        .semantics(mergeDescendants = true) { stateDescription = if (a.leido) AVISO_LEIDO else AVISO_NO_LEIDO },
+        .semantics(mergeDescendants = true) {
+            stateDescription = if (a.leido) AVISO_LEIDO else AVISO_NO_LEIDO
+            // E4: la alternativa accesible al deslizar.
+            if (!a.leido) customActions = listOf(CustomAccessibilityAction(AVISO_MARCAR_LEIDO) { alMarcarLeido(); true })
+        },
     verticalAlignment = Alignment.Top,
 ) {
     Box(Modifier.padding(top = 6.dp, end = EspaciadoAC.m.dp).size(8.dp).background(if (a.leido) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary, CircleShape))
@@ -164,6 +221,13 @@ private fun FilaAviso(a: AvisoModelo, cuando: String, alPulsar: () -> Unit) = Ro
             }
             Text(cuando, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(a.texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Acción visible (B3): adónde lleva tocar el aviso.
+        if (accion != null) {
+            Row(Modifier.padding(top = EspaciadoAC.xs.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(accion, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+            }
+        }
     }
 }

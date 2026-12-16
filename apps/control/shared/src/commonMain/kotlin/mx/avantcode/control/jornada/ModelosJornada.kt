@@ -102,6 +102,10 @@ data class Marcaje(
     @SerialName("id_usuario") val idUsuario: Int? = null,
     /** Lo que decidió quien revisó un marcaje «en revisión» (C8); `null` si nadie lo ha revisado. */
     val revision: RevisionMarcaje? = null,
+    /** La geocerca de su sucursal (C3), para verla junto al punto. `null` si la sucursal no tiene punto o no vino. */
+    val geocerca: Geocerca? = null,
+    /** Nombre de la persona: solo lo manda `GET /jornada/registros` (vista de quien administra, D7). */
+    val persona: String? = null,
 ) {
     val sinConexion: Boolean get() = origen == ORIGEN_SIN_CONEXION
 
@@ -122,6 +126,9 @@ const val ESTADO_RECHAZADO = "rechazado"
 
 const val ORIGEN_EN_LINEA = "en_linea"
 const val ORIGEN_SIN_CONEXION = "sin_conexion"
+
+/** `metodo` de un marcaje creado al aprobar una corrección: no guarda ubicación. */
+const val METODO_CORRECCION = "correccion"
 
 /** Estado del servidor para un marcaje sin conexión aceptado (decisión P7). */
 const val ESTADO_REVISION = "revision"

@@ -162,7 +162,7 @@ class RenovacionSesionTest {
         s.rutas["auth/renovar"] = { falla(HttpStatusCode.Forbidden, "EMPRESA_SUSPENDIDA", "Tu empresa está suspendida.") }
 
         s.pedir("jornada/hoy")
-        assertEquals("Tu empresa está suspendida.", assertIs<EstadoControl.SinSesion>(s.sesion.estado.value).aviso)
+        assertEquals(TEXTO_EMPRESA_SUSPENDIDA, assertIs<EstadoControl.SinSesion>(s.sesion.estado.value).aviso)
     }
 
     @Test

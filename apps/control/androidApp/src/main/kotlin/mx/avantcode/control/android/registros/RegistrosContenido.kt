@@ -1,5 +1,23 @@
 package mx.avantcode.control.android.registros
 
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Share
+import android.content.Intent
+import mx.avantcode.control.jornada.COMPARTIR_PERIODO
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.saveable.rememberSaveable
+import mx.avantcode.control.jornada.RANGO_ABRIR
+import mx.avantcode.control.jornada.RANGO_APLICAR
+import mx.avantcode.control.jornada.RANGO_AYUDA
+import mx.avantcode.control.jornada.RANGO_CANCELAR
+import mx.avantcode.control.jornada.RANGO_VOLVER
+import mx.avantcode.control.jornada.TITULO_ELEGIR_RANGO
+import mx.avantcode.control.android.comun.filaPresionable
+import mx.avantcode.control.android.comun.Enlace
+import mx.avantcode.control.android.comun.BotonIconoAC
+import androidx.compose.material3.LocalContentColor
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,21 +48,23 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import mx.avantcode.control.android.comun.EsqueletoLista
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerColors
+import androidx.compose.material3.TimePickerDefaults
+import mx.avantcode.control.android.tema.colorAC
+import mx.avantcode.core.designsystem.ColoresAC
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -72,9 +92,16 @@ import kotlinx.coroutines.flow.drop
 import mx.avantcode.control.android.comun.BotonReintentar
 import mx.avantcode.control.android.comun.Titulo
 import mx.avantcode.control.android.inicio.Tarjeta
+import mx.avantcode.control.android.comun.BotonAC
+import mx.avantcode.control.android.comun.Cifra
+import mx.avantcode.control.android.comun.VarianteBoton
+import mx.avantcode.control.android.comun.Vacio
+import mx.avantcode.control.jornada.CIFRA_HORAS_TRABAJADAS
+import mx.avantcode.control.jornada.CIFRA_JORNADAS
 import mx.avantcode.control.android.jornada.Aviso
 import mx.avantcode.control.android.jornada.Etiqueta
 import mx.avantcode.control.android.jornada.Registro
+import mx.avantcode.control.android.jornada.HojaDetalleMarcaje
 import mx.avantcode.control.jornada.BOTON_PEDIR_CORRECCION
 import mx.avantcode.control.jornada.CARGANDO_REGISTROS
 import mx.avantcode.control.jornada.CORRECCION_ACEPTAR
@@ -114,6 +141,7 @@ import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.EspaciadoAC
 import mx.avantcode.core.designsystem.RadiosAC
 import java.time.LocalDate
+import mx.avantcode.control.jornada.agruparPorSemana
 
 /**
  * Pestaña Registros (SP-04): jornadas por periodos de 14 días, correcciones y «Pedir una corrección».
@@ -129,18 +157,23 @@ fun RegistrosContenido(vm: RegistrosViewModel) {
     // La confirmación de la última corrección no sigue a la vista al volver a la pestaña.
     DisposableEffect(Unit) { onDispose { vm.descartarAviso() } }
 
-    Cuerpo(ui, vm)
+    // Detalle de un marcaje con su mapa (C3).
+    var detalle by remember { mutableStateOf<Marcaje?>(null) }
+    // Rango libre de fechas (C8).
+    var eligiendoRango by rememberSaveable { mutableStateOf(false) }
+    Cuerpo(ui, vm, alVerDetalle = { detalle = it }, alElegirRango = { vm.descartarErrorRango(); eligiendoRango = true })
     ui.formulario?.let { HojaCorreccion(it, vm) }
+    if (eligiendoRango) HojaRango(ui, vm, alCerrar = { vm.descartarErrorRango(); eligiendoRango = false })
+    detalle?.let { HojaDetalleMarcaje(it, lugar = null, alCerrar = { detalle = null }) }
 }
 
 @Composable
-private fun Cuerpo(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewModel) {
+private fun Cuerpo(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewModel, alVerDetalle: (Marcaje) -> Unit, alElegirRango: () -> Unit) {
     val de24 = DateFormat.is24HourFormat(LocalContext.current)
     Titulo(TITULO_REGISTROS)
-    Button(
-        onClick = { vm.abrirCorreccion() },
-        shape = RoundedCornerShape(RadiosAC.pastilla.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
+    BotonAC(
+        { vm.abrirCorreccion() },
+        Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
     ) {
         Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
         Spacer(Modifier.size(EspaciadoAC.s.dp))
@@ -150,18 +183,84 @@ private fun Cuerpo(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewMod
 
     // Periodo
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        IconButton(onClick = vm::anterior) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, PERIODO_ANTERIOR) }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        BotonIconoAC(vm::anterior) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, PERIODO_ANTERIOR) }
+        // Tocar el periodo abre el selector de fechas (C8).
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = AlturasAC.tactilAndroid.dp)
+                .filaPresionable(alElegirRango)
+                .semantics(mergeDescendants = true) { contentDescription = "${ui.rango}. $RANGO_ABRIR" },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.DateRange, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(EspaciadoAC.s.dp))
             Text(ui.rango, fontWeight = FontWeight.SemiBold)
-            ui.resumenPeriodo?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        IconButton(onClick = vm::siguiente, enabled = !ui.enHoy) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, PERIODO_SIGUIENTE) }
+        BotonIconoAC(vm::siguiente, habilitado = !ui.enHoy) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, PERIODO_SIGUIENTE) }
+    }
+
+    if (ui.rangoLibre) Enlace(RANGO_VOLVER, vm::volverAlPeriodo, Modifier.fillMaxWidth())
+
+    // Resumen del periodo en cifras (A4).
+    val jornadas = ui.cifraJornadas
+    val horas = ui.cifraHoras
+    if (jornadas != null && horas != null) {
+        Tarjeta {
+            Row(Modifier.fillMaxWidth().padding(vertical = EspaciadoAC.s.dp), horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.xl.dp)) {
+                Cifra(CIFRA_JORNADAS, jornadas, Modifier.weight(1f))
+                Cifra(CIFRA_HORAS_TRABAJADAS, horas, Modifier.weight(1f))
+            }
+        }
+    }
+
+    // Compartir el periodo como texto con la hoja del sistema (C9, D5).
+    ui.textoParaCompartir(de24)?.let { texto ->
+        val contexto = LocalContext.current
+        BotonAC(
+            {
+                val envio = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
+                contexto.startActivity(Intent.createChooser(envio, COMPARTIR_PERIODO))
+            },
+            Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
+            variante = VarianteBoton.Secundario,
+        ) {
+            Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(EspaciadoAC.s.dp))
+            Text(COMPARTIR_PERIODO, fontWeight = FontWeight.SemiBold)
+        }
     }
 
     val datos = ui.datos
     // La recarga falló con datos en pantalla: el error va encima de ellos.
     if (datos != null) ui.errorRecarga?.let { Aviso(TextoConTono(it, Tono.ERROR)) }
 
+    when {
+        datos == null && ui.errorCarga != null -> {
+            Aviso(TextoConTono(ui.errorCarga!!, Tono.ERROR))
+            BotonReintentar(vm::reintentar)
+        }
+        datos == null -> EsqueletoLista(CARGANDO_REGISTROS, filas = 4)
+        datos.jornadas.isEmpty() -> Tarjeta { Vacio(SIN_REGISTROS) }
+        // Jornadas agrupadas por semana (B2), de la más reciente a la más antigua.
+        else -> agruparPorSemana(datos.jornadas).forEach { semana ->
+            if (semana.titulo.isNotEmpty()) {
+                Text(
+                    semana.titulo,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = EspaciadoAC.s.dp).semantics { heading() },
+                )
+            }
+            semana.jornadas.forEach { j -> TarjetaJornada(j, de24, alCorregir = vm::abrirCorreccion, alVerDetalle = alVerDetalle) }
+        }
+    }
+    // Rechazados por quien administra (C8): fuera de las jornadas, con su motivo y la acción de corregir.
+    if (datos != null && datos.rechazados.isNotEmpty()) ListaRechazados(datos.rechazados, alCorregir = vm::abrirCorreccion)
+
+    // Solicitudes de corrección con su estado, al final (B2).
     if (ui.correcciones.isNotEmpty()) {
         Text(MIS_CORRECCIONES, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         Tarjeta {
@@ -171,23 +270,6 @@ private fun Cuerpo(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewMod
             }
         }
     }
-
-    when {
-        datos == null && ui.errorCarga != null -> {
-            Aviso(TextoConTono(ui.errorCarga!!, Tono.ERROR))
-            BotonReintentar(vm::reintentar)
-        }
-        datos == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text(CARGANDO_REGISTROS, modifier = Modifier.padding(start = EspaciadoAC.m.dp))
-        }
-        datos.jornadas.isEmpty() -> Tarjeta {
-            Text(SIN_REGISTROS, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = EspaciadoAC.m.dp))
-        }
-        else -> datos.jornadas.forEach { j -> TarjetaJornada(j, de24, alCorregir = vm::abrirCorreccion) }
-    }
-    // Rechazados por quien administra (C8): fuera de las jornadas, con su motivo y la acción de corregir.
-    if (datos != null && datos.rechazados.isNotEmpty()) ListaRechazados(datos.rechazados, alCorregir = vm::abrirCorreccion)
 }
 
 @Composable
@@ -202,7 +284,7 @@ private fun FilaCorreccion(c: Correccion, de24: Boolean) =
     }
 
 @Composable
-private fun TarjetaJornada(j: JornadaDia, de24: Boolean, alCorregir: (Marcaje) -> Unit) = Tarjeta {
+private fun TarjetaJornada(j: JornadaDia, de24: Boolean, alCorregir: (Marcaje) -> Unit, alVerDetalle: (Marcaje) -> Unit) = Tarjeta {
     Column(Modifier.padding(vertical = EspaciadoAC.s.dp), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.xs.dp)) {
         Text(fechaCorta(j.fecha).replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         Text(textoJornada(j, de24), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -214,11 +296,11 @@ private fun TarjetaJornada(j: JornadaDia, de24: Boolean, alCorregir: (Marcaje) -
     HorizontalDivider()
     val ahora = System.currentTimeMillis()
     j.marcajes.forEach { m ->
-        Registro(m) {
+        Registro(m, alTocar = { alVerDetalle(m) }) {
             // Más de 31 días: el servidor ya no acepta la corrección, así que no se ofrece.
             if (esCorregible(m, ahora)) {
-                IconButton(onClick = { alCorregir(m) }) {
-                    Icon(Icons.Outlined.Edit, etiquetaCorregir(m, de24), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                BotonIconoAC({ alCorregir(m) }) {
+                    Icon(Icons.Outlined.Edit, etiquetaCorregir(m, de24), tint = LocalContentColor.current.copy(alpha = 0.7f))
                 }
             }
         }
@@ -236,7 +318,7 @@ private fun HojaCorreccion(f: FormCorreccion, vm: RegistrosViewModel) {
     val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !enviando })
     var eligeFecha by remember { mutableStateOf(false) }
     var eligeHora by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = { if (!enviando) vm.cerrarCorreccion() }, sheetState = hoja) {
+    ModalBottomSheet(onDismissRequest = { if (!enviando) vm.cerrarCorreccion() }, sheetState = hoja, shape = RoundedCornerShape(topStart = RadiosAC.hoja.dp, topEnd = RadiosAC.hoja.dp)) {
         // Contenido con scroll arriba y botones fijos abajo: con el teclado abierto,
         // imePadding sube la barra de botones en lugar de dejarla debajo del teclado.
         Column(Modifier.imePadding().navigationBarsPadding()) {
@@ -273,18 +355,30 @@ private fun HojaCorreccion(f: FormCorreccion, vm: RegistrosViewModel) {
             }
             // Cada botón lleva su etiqueta dentro: TalkBack lee «Fecha, sáb 5 dic, botón».
             Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp)) {
-                OutlinedButton(onClick = { eligeFecha = true }, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) {
+                BotonAC(
+                    { eligeFecha = true },
+                    Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp),
+                    variante = VarianteBoton.Secundario,
+                    habilitado = !f.enviando,
+                    forma = RoundedCornerShape(RadiosAC.campo.dp),
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(CORRECCION_FECHA, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(fechaCorta(f.fecha).replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.onSurface)
+                        Text(CORRECCION_FECHA, style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.7f))
+                        Text(fechaCorta(f.fecha).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                OutlinedButton(onClick = { eligeHora = true }, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) {
+                BotonAC(
+                    { eligeHora = true },
+                    Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp),
+                    variante = VarianteBoton.Secundario,
+                    habilitado = !f.enviando,
+                    forma = RoundedCornerShape(RadiosAC.campo.dp),
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(CORRECCION_HORA, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(CORRECCION_HORA, style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.7f))
                         Text(
                             if (f.hora.isEmpty()) CORRECCION_ELEGIR_HORA else formatoHora(f.hora, de24),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodyLarge,
                         )
                     }
                 }
@@ -299,10 +393,10 @@ private fun HojaCorreccion(f: FormCorreccion, vm: RegistrosViewModel) {
             // El error va junto a los botones para que se vea aunque el formulario esté desplazado.
             f.error?.let { Aviso(TextoConTono(it, Tono.ERROR)) }
             Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp)) {
-                OutlinedButton(onClick = vm::cerrarCorreccion, enabled = !f.enviando, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) { Text(CORRECCION_CANCELAR) }
-                Button(
-                    onClick = vm::enviarCorreccion,
-                    enabled = !f.enviando,
+                BotonAC(vm::cerrarCorreccion, Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp), variante = VarianteBoton.Secundario, habilitado = !f.enviando) { Text(CORRECCION_CANCELAR) }
+                BotonAC(
+                    vm::enviarCorreccion,
+                    habilitado = !f.enviando,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = AlturasAC.boton.dp)
@@ -361,6 +455,58 @@ private fun CampoMotivo(valor: String, alCambiar: (String) -> Unit, habilitado: 
     )
 }
 
+/** Hoja con el selector de rango de Material 3 (C8): hasta 62 días, sin fechas futuras. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaRango(ui: mx.avantcode.control.ui.RegistrosUi, vm: RegistrosViewModel, alCerrar: () -> Unit) {
+    val min = aMs(vm.fechaMinimaRango)
+    val max = aMs(vm.fechaMaximaRango)
+    val estado = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = aMs(ui.desde),
+        initialSelectedEndDateMillis = aMs(ui.hasta),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in min..max
+            override fun isSelectableYear(year: Int) = year in LocalDate.parse(vm.fechaMinimaRango).year..LocalDate.parse(vm.fechaMaximaRango).year
+        },
+    )
+    @Suppress("DEPRECATION")
+    val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = alCerrar, sheetState = hoja, shape = RoundedCornerShape(topStart = RadiosAC.hoja.dp, topEnd = RadiosAC.hoja.dp)) {
+        Column(Modifier.fillMaxHeight(0.9f).navigationBarsPadding()) {
+            DateRangePicker(
+                estado,
+                modifier = Modifier.weight(1f),
+                title = { Text(TITULO_ELEGIR_RANGO, Modifier.padding(start = EspaciadoAC.xl.dp, top = EspaciadoAC.s.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                headline = {
+                    Text(
+                        RANGO_AYUDA,
+                        Modifier.padding(start = EspaciadoAC.xl.dp, bottom = EspaciadoAC.s.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                showModeToggle = false,
+            )
+            // Botones fijos abajo, con el error junto a ellos.
+            Column(Modifier.padding(horizontal = EspaciadoAC.xl.dp, vertical = EspaciadoAC.m.dp), verticalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp)) {
+                ui.errorRango?.let { Aviso(TextoConTono(it, Tono.ERROR)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.m.dp)) {
+                    BotonAC(alCerrar, Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp), variante = VarianteBoton.Secundario) { Text(RANGO_CANCELAR) }
+                    BotonAC(
+                        {
+                            val a = estado.selectedStartDateMillis
+                            val b = estado.selectedEndDateMillis ?: a
+                            if (vm.elegirRango(a?.let(::deMs).orEmpty(), b?.let(::deMs).orEmpty())) alCerrar()
+                        },
+                        Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp),
+                        habilitado = estado.selectedStartDateMillis != null,
+                    ) { Text(RANGO_APLICAR) }
+                }
+            }
+        }
+    }
+}
+
 private const val DIA_MS = 86_400_000L
 private fun aMs(fecha: String) = LocalDate.parse(fecha).toEpochDay() * DIA_MS
 private fun deMs(ms: Long) = LocalDate.ofEpochDay(ms / DIA_MS).toString()
@@ -379,8 +525,8 @@ private fun ElegirFecha(f: FormCorreccion, alElegir: (String) -> Unit, alCerrar:
     )
     DatePickerDialog(
         onDismissRequest = alCerrar,
-        confirmButton = { TextButton(onClick = { estado.selectedDateMillis?.let { alElegir(deMs(it)) } ?: alCerrar() }) { Text(CORRECCION_ACEPTAR) } },
-        dismissButton = { TextButton(onClick = alCerrar) { Text(CORRECCION_CANCELAR) } },
+        confirmButton = { BotonAC({ estado.selectedDateMillis?.let { alElegir(deMs(it)) } ?: alCerrar() }, variante = VarianteBoton.Texto) { Text(CORRECCION_ACEPTAR) } },
+        dismissButton = { BotonAC(alCerrar, variante = VarianteBoton.Texto) { Text(CORRECCION_CANCELAR) } },
     ) { DatePicker(estado, showModeToggle = false) }
 }
 
@@ -392,10 +538,36 @@ private fun ElegirHora(hora: String, de24: Boolean, alElegir: (String) -> Unit, 
     AlertDialog(
         onDismissRequest = alCerrar,
         title = { Text(CORRECCION_HORA) },
-        text = { TimePicker(estado) },
+        // Colores de la marca en vez del lila de Material: lo elegido en lima con texto negro y el resto en gris (2026-12-16).
+        text = { TimePicker(estado, colors = coloresReloj()) },
         confirmButton = {
-            TextButton(onClick = { alElegir("%02d:%02d".format(estado.hour, estado.minute)) }) { Text(CORRECCION_ACEPTAR) }
+            BotonAC({ alElegir("%02d:%02d".format(estado.hour, estado.minute)) }, variante = VarianteBoton.Texto) { Text(CORRECCION_ACEPTAR) }
         },
-        dismissButton = { TextButton(onClick = alCerrar) { Text(CORRECCION_CANCELAR) } },
+        dismissButton = { BotonAC(alCerrar, variante = VarianteBoton.Texto) { Text(CORRECCION_CANCELAR) } },
+    )
+}
+
+/** Colores del selector de hora con los tokens de la marca: lima de fondo (nunca de texto) y gris claro sin elegir. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun coloresReloj(): TimePickerColors {
+    val lima = colorAC(ColoresAC.lima)
+    val negro = colorAC(ColoresAC.negro)
+    val gris = colorAC(ColoresAC.gris150)
+    val texto = colorAC(ColoresAC.texto)
+    return TimePickerDefaults.colors(
+        clockDialColor = gris,
+        selectorColor = negro,
+        clockDialSelectedContentColor = colorAC(ColoresAC.blanco),
+        clockDialContentColor = texto,
+        periodSelectorBorderColor = colorAC(ColoresAC.gris300),
+        periodSelectorSelectedContainerColor = lima,
+        periodSelectorSelectedContentColor = negro,
+        periodSelectorContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+        periodSelectorContentColor = texto,
+        timeSelectorSelectedContainerColor = lima,
+        timeSelectorSelectedContentColor = negro,
+        timeSelectorContainerColor = gris,
+        timeSelectorContentColor = texto,
     )
 }

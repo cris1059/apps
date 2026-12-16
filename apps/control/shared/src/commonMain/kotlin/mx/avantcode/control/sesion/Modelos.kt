@@ -21,7 +21,16 @@ data class Usuario(
     @SerialName("con_contrasena") val conContrasena: Boolean? = null,
 ) {
     val esAdministrador: Boolean get() = rol == "dueno" || rol == "administrador"
+
+    /** Gestiona la jornada del equipo (`GESTIONAN` en routes/jornada.js): ve la pestaña «Equipo» (D7). */
+    val gestiona: Boolean get() = rol in ROLES_GESTION
+
+    /** El dueño resuelve lo suyo; el resto lo deja a otra persona que administre (`PROPIA` en el backend). */
+    fun puedeResolverDe(idPersona: Int?): Boolean = rol == "dueno" || idPersona == null || idPersona != id
 }
+
+/** Roles que gestionan la jornada del equipo (backend: `GESTIONAN`). */
+val ROLES_GESTION = setOf("dueno", "administrador", "rh", "supervisor")
 
 @Serializable
 data class Empresa(
@@ -101,3 +110,11 @@ internal data class RespuestaYo(val usuario: Usuario, val empresa: Empresa)
 internal const val CLIENTE_APP = "app"
 @Serializable internal data class CuerpoPin(val pin: String, val contrasena: String)
 @Serializable internal data class RespuestaPin(@SerialName("numero_empleado") val numeroEmpleado: String? = null)
+
+/* Verificación en dos pasos desde Perfil (`/api/cuenta/dos-pasos/…`, routes/cuenta.js). */
+@Serializable internal data class RespuestaIniciarDosPasos(val secreto: String, val enlace: String)
+@Serializable internal data class CuerpoCodigoDosPasos(val codigo: String)
+@Serializable internal data class RespuestaConfirmarDosPasos(val codigos: List<String> = emptyList())
+/** Sin contraseña de Control (entra desde Mi AvantCode) basta el código: `contrasena` va nula. */
+@Serializable internal data class CuerpoDesactivarDosPasos(val contrasena: String?, val codigo: String)
+@Serializable internal data class RespuestaOk(val ok: Boolean = true)
