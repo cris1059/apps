@@ -336,3 +336,68 @@
 - Backend probado con curl contra :5200 (Empresa Demo): renovación y reuso, idempotencia, errores de sin conexión, validar/rechazar con permisos, avisos; `npm run build` del panel OK.
 - Emulador contra el backend real (empleado1): rechazados en Hoy y Registros, «Pedir corrección» (48 dp) abre la hoja, marcaje sin red → pendiente, confirmación «Tienes 1 marcaje sin enviar…», envío al volver la red → «En revisión».
 - `FlujoEmpresaDemoUITests/testMarcajesRechazados` contra el backend real → `** TEST SUCCEEDED **`; capturas revisadas (Hoy, Registros, Perfil).
+
+## 2026-12-15 / 2026-12-16 · SP-06B diseño, UX y paridad con la web (pasos 1 a 7)
+**Hecho**
+- Plan del SP-06B con decisiones del usuario: osmdroid en Android (D1), violeta para información (D3), actividades en Hoy (D4), admin con Por resolver, Equipo hoy y «Más en la web» (D7), presionado lima en toda la app (D9), relojes con personalidad con Carátula gris por omisión (D10) y lo que se toma de una guía de UI (D11).
+- Paso 1, sistema visual (tokens, `BotonAC` / `EstiloBotonAC`, insignias, cifras). Paso 2, distribución de Hoy, Registros, Avisos y Perfil. Paso 3, dos pasos y permisos en Perfil. Siete estilos de reloj con barra de jornada.
+- Paso 4: mapa «Mi ubicación» en Hoy, aviso y confirmación fuera de zona, detalle del marcaje.
+- Paso 5: pestaña Equipo para quien gestiona (Por resolver y Equipo hoy), sin endpoints nuevos.
+- Paso 6: actividades en Hoy (Empezar, Enviar a revisión, Ver todas) y rango libre en Registros (hasta 62 días). Propuesta C12 en `backend-changes/control.md`.
+- Paso 7 (E1 a E13): vibración, escala al presionar, esqueletos, deslizar avisos para marcarlos leídos, avisos por «Hoy» / «Anteriores» con fechas legibles, banner de ubicación, confirmación de salida siempre, contraste de Tinta, flechas en Perfil, botones y notas a todo el ancho, cifras de igual altura.
+- `sembrar-empresa.js`: historial de empleado1 relativo a hoy, PIN del kiosco y 3 actividades.
+
+**Problemas y solución**
+- Un agente del paso 7 se cortó por el límite de uso y dejó Android sin compilar (imports, `@Composable` duplicado, `EsqueletoLista` inexistente). Se corrigió y se terminó.
+- El HANDOFF no se actualizó entre pasos; se reescribió a mitad del paso 7 para no perder el hilo.
+- iOS: el error del rango quedaba tapado por el botón fijo; «Listo» de actividades y «Ver ubicación» de Equipo medían menos de 44 pt. Corregido.
+- mobile-mcp mostró capturas y árbol atrasados en el simulador; se verificó con `xcrun simctl io screenshot`.
+- El teclado del emulador duplica letras con mobile-mcp: se escribe con `adb shell input text`.
+
+**Verificación**
+- `./gradlew :apps:control:shared:testAndroidHostTest --rerun` → 241 pruebas, 0 fallos (más 9 de `core`).
+- `:apps:control:androidApp:assembleLocalDebug` → OK.
+- Emulador Android con el backend real (empleado1 y admin): pasos 1 a 7; nada aprobado ni rechazado.
+- Simulador iOS con el backend real (empleado1 y admin): pasos 4 a 7; nada aprobado ni rechazado.
+- `FlujoEmpresaDemoUITests` (4) contra el backend real → `** TEST SUCCEEDED **`.
+
+## 2026-12-16 · SP-06B cierre: decisiones P27, P28, D5 y lima en el diálogo de salida
+**Hecho**
+- P27: `detalleUbicacion(deOtraPersona)` y `etiquetaMapaDetalle`: desde Equipo el detalle dice «Distancia a la zona» (y «la zona» / «su lugar» para el lector de pantalla). Android y iOS pasan `deOtraPersona` desde Equipo.
+- P28: `METODO_CORRECCION`, `esCorreccionSinUbicacion` y `etiquetaEstadoMarcaje`: una corrección aprobada sin ubicación ya no dice «En su zona» ni muestra distancia, ni en el detalle ni en las listas (Hoy, Registros y línea de tiempo).
+- D5 / C9: «Compartir el periodo» en Registros como texto (`textoCompartirPeriodo`, `RegistrosUi.textoParaCompartir`): rango, resumen y una línea por jornada agrupada por semana, sin datos de la persona. Android con `Intent.ACTION_SEND`, iOS con `ShareLink`.
+- Android: `VarianteBoton.Texto` y `colorTextoReposo` en `BotonAC`; los botones del diálogo «¿Cerrar sesión?» se ponen en lima al presionar.
+- C12 aprobado por el usuario: se programa con el despliegue del backend. P29 sigue pendiente para antes de publicar. SP-06B cerrado.
+
+**Problemas y solución**
+- `testDosPasosConCodigoReal` falló dos veces seguidas (Hoy no apareció; luego «Verificar» ya no existía) con el simulador lento recién apagado el emulador. No toca código cambiado; pasó al tercer intento. Anotado como trampa en `apps/control/iosApp/CLAUDE.md`.
+
+**Verificación**
+- `./gradlew :apps:control:shared:testAndroidHostTest` → 244 pruebas, 0 fallos. `:apps:control:androidApp:assembleLocalDebug` → OK.
+- Emulador (empleado1): «Compartir el periodo» abre la hoja del sistema con el texto; la corrección del 14 dic sin «En su zona» en lista y detalle; «Cancelar» del diálogo de salida en lima al presionar.
+- `xcodebuild` «Control Local» → BUILD SUCCEEDED. Simulador (admin): `ShareLink` con el texto (copiado y revisado con `simctl pbpaste`); detalle desde Equipo con «Distancia a la zona».
+- `FlujoEmpresaDemoUITests`: 3/4 en la corrida completa y `testDosPasosConCodigoReal` aparte → `** TEST SUCCEEDED **` al tercer intento.
+
+## 2026-12-16 · SP-06B lima en más diálogos de Android
+**Hecho**
+- A pedido del usuario, el diálogo de validar o aprobar de Equipo y los selectores de fecha y hora de la corrección usan `BotonAC` con `VarianteBoton.Texto`: lima al presionar, como el resto de la app. En Equipo, «Validar» o «Aprobar» muestra el progreso con `cargando`.
+
+**Problemas y solución**
+- Ninguno.
+
+**Verificación**
+- `:apps:control:androidApp:assembleLocalDebug` → OK.
+- Emulador: «Aceptar» del selector de fecha y «Cancelar» del de hora (empleado1) y «Cancelar» del diálogo «Validar este registro» (admin) en lima al presionar. No se validó nada.
+
+## 2026-12-16 · SP-06B lima en los diálogos restantes y reloj de hora con la marca
+**Hecho**
+- A pedido del usuario: el diálogo «¿Marcar fuera de tu zona?» de Hoy y el de salir del kiosco usan `BotonAC` con `VarianteBoton.Texto`. Ya no queda ningún `TextButton` en Android.
+- El selector de hora de la corrección usa `coloresReloj()` (`TimePickerDefaults.colors`): hora y a. m./p. m. elegidos en lima con texto negro y el resto en gris, sin el lila de Material.
+
+**Problemas y solución**
+- En Material 3 1.5.0 los parámetros de `TimePickerDefaults.colors` para lo no elegido no llevan «Unselected» (`clockDialContentColor`, `periodSelectorContainerColor`, `timeSelectorContainerColor`…). Se sacaron de la clase compilada.
+
+**Verificación**
+- `:apps:control:androidApp:assembleLocalDebug` → OK.
+- Emulador (admin): selector de hora con lima en la hora y en a. m.; «¿Marcar fuera de tu zona?» con una ubicación a 10 km (`adb emu geo fix`) y «Cancelar» en lima al presionar; no se marcó nada (el admin sigue en descanso). El diálogo de salir del kiosco compila con el mismo componente, pero no se vio en pantalla (hace falta activar el modo kiosco).
+- El admin aceptó en el emulador el aviso «Antes de tu primer registro» para poder marcar.

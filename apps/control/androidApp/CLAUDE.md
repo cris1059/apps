@@ -22,4 +22,6 @@
 - Sobre un fondo oscuro arriba (panel del inicio de sesión) los íconos de la barra de estado se cambian con `WindowCompat.getInsetsController(...).isAppearanceLightStatusBars = false` en un `DisposableEffect`, y se regresan al salir.
 - `SesionActiva` saca a `InicioPantalla` de la composición mientras se cambia la contraseña; lo envuelve un `SaveableStateHolder` para que al volver siga en la misma pestaña. Si quitas el titular, vuelve a Hoy y el aviso de Perfil no se ve.
 - Inter / Inter Tight van en `res/font/` y las usa la tipografía de `TemaAC.kt`; no pongas `fontFamily` suelto salvo en la marca (`comun/Marca.kt`).
+- Los botones de un diálogo van con `BotonAC(variante = VarianteBoton.Texto)`, no con `TextButton` (D9: lima al presionar; `colorTextoReposo` para el rojo de una acción destructiva).
+- `TimePickerDefaults.colors` (Material 3 1.5.0): los colores de lo no elegido no llevan «Unselected» (`clockDialContentColor`, `periodSelectorContainerColor`, `timeSelectorContainerColor`…). El selector de hora usa `coloresReloj()` en `RegistrosContenido.kt`.
 - Las horas que ve la persona pasan por `formatoHora(hhmm, DateFormat.is24HourFormat(contexto))`: con 12 h ocupan más ancho, revisa que la fila quepa.
