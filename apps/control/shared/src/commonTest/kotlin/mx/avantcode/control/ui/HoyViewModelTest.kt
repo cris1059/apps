@@ -136,6 +136,20 @@ class HoyViewModelTest {
         assertFalse(cuerpo.contains("ubicacion_simulada"), "sin GPS falso no se manda")
         assertFalse(cuerpo.contains("\"qr\""), "sin QR no se manda el campo")
         assertEquals(2, s.cuerpos("jornada/hoy").size, "recarga el día después de marcar")
+        assertEquals(1, ui.marcajesConfirmados, "A3: el destello se anima cuando sube este contador")
+    }
+
+    @Test
+    fun soloLosMarcajesConfirmadosSubenElContadorDelDestello() = runTest {
+        val s = Servidor(
+            mutableMapOf(
+                "jornada/hoy" to { json(hoy()) },
+                "jornada/marcar" to { falla(HttpStatusCode.Conflict, "ORDEN", "Ya registraste tu entrada.") },
+            ),
+        )
+        val a = armar(s)
+        a.vm.marcar(TipoMarcaje.ENTRADA)
+        assertEquals(0, a.vm.ui.value.marcajesConfirmados, "un error no dispara el destello")
     }
 
     @Test
@@ -203,7 +217,7 @@ class HoyViewModelTest {
         // Dos opciones: lee el QR y pide elegir.
         a.vm.alLeerQR("https://control.avantcode.mx/panel/marcar?k=$clave")
         assertEquals(clave, a.vm.ui.value.qr)
-        assertEquals(Tono.INFO, a.vm.ui.value.aviso?.tono)
+        assertEquals(Tono.NEUTRO, a.vm.ui.value.aviso?.tono)
         assertEquals(listOf(TipoMarcaje.INICIO_DESCANSO, TipoMarcaje.SALIDA), a.vm.ui.value.botones)
 
         a.vm.marcar(TipoMarcaje.SALIDA)
@@ -276,7 +290,7 @@ class HoyViewModelTest {
         val a = armar(s)
         a.vm.alLeerQR(clave)
         assertNull(a.vm.ui.value.qr)
-        assertEquals(Tono.INFO, a.vm.ui.value.aviso?.tono)
+        assertEquals(Tono.NEUTRO, a.vm.ui.value.aviso?.tono)
         assertTrue(s.cuerpos("jornada/marcar").isEmpty())
 
         a.buzon.recibir("https://control.avantcode.mx/panel/marcar?k=$clave")
@@ -333,5 +347,93 @@ class HoyViewModelTest {
         val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy().replace("\"marcajes\":[]", "\"marcajes\":[$m1,$m2]")) }))
         val a = armar(s)
         assertEquals(listOf("13:00", "09:00"), a.vm.ui.value.registrosRecientesPrimero.map { it.horaLocal })
+    }
+
+    // C1: la ubicación del momento contra la geocerca (Matriz en 19.43, -99.13, radio 150 m).
+
+    @Test
+    fun fueraDeZonaPreguntaAntesDeMarcar() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy()) }, "jornada/marcar" to { json(marcado, HttpStatusCode.Created) }))
+        val a = armar(s, gps = GpsFalso(ResultadoUbicacion.Lista(LecturaUbicacion(19.40, -99.20, 12.0))))
+        a.vm.seguirUbicacion()
+        a.vm.dejarDeSeguirUbicacion()
+        val u = a.vm.ui.value.ubicacion
+        assertTrue(u?.fueraDeZona == true)
+        assertEquals(Tono.AVISO, u?.aviso?.tono)
+
+        a.vm.marcar(TipoMarcaje.ENTRADA)
+        val pregunta = a.vm.ui.value.confirmarFuera
+        assertEquals(TipoMarcaje.ENTRADA, pregunta?.tipo)
+        assertEquals("Matriz", pregunta?.lugar)
+        assertEquals(150, pregunta?.radio)
+        assertTrue(s.cuerpos("jornada/marcar").isEmpty(), "no marca hasta que la persona confirme")
+
+        a.vm.cancelarMarcarFuera()
+        assertNull(a.vm.ui.value.confirmarFuera)
+        assertTrue(s.cuerpos("jornada/marcar").isEmpty())
+
+        a.vm.marcar(TipoMarcaje.ENTRADA)
+        a.vm.confirmarMarcarFuera()
+        assertNull(a.vm.ui.value.confirmarFuera)
+        assertEquals(1, s.cuerpos("jornada/marcar").size, "«Marcar de todos modos» sí marca")
+    }
+
+    @Test
+    fun dentroDeZonaMarcaSinPreguntar() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy()) }, "jornada/marcar" to { json(marcado, HttpStatusCode.Created) }))
+        val a = armar(s)
+        a.vm.seguirUbicacion()
+        a.vm.dejarDeSeguirUbicacion()
+        assertFalse(a.vm.ui.value.ubicacion?.fueraDeZona == true)
+        assertEquals(Tono.OK, a.vm.ui.value.ubicacion?.aviso?.tono)
+        a.vm.marcar(TipoMarcaje.ENTRADA)
+        assertNull(a.vm.ui.value.confirmarFuera)
+        assertEquals(1, s.cuerpos("jornada/marcar").size)
+    }
+
+    @Test
+    fun sinLecturaPreviaMarcaSinPreguntarYGuardaLaLectura() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy()) }, "jornada/marcar" to { json(marcado, HttpStatusCode.Created) }))
+        val a = armar(s, gps = GpsFalso(ResultadoUbicacion.Lista(LecturaUbicacion(19.40, -99.20, 12.0))))
+        // Sin mapa abierto no hay con qué comparar antes: decide el servidor (fuera de zona).
+        a.vm.marcar(TipoMarcaje.ENTRADA)
+        assertEquals(1, s.cuerpos("jornada/marcar").size)
+        assertEquals(19.40, a.vm.ui.value.miUbicacion?.latitud, "la lectura del marcaje también va al mapa")
+    }
+
+    @Test
+    fun sinPermisoNoHayLecturaNiPregunta() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy()) }, "jornada/marcar" to { json(marcado, HttpStatusCode.Created) }))
+        val a = armar(s, gps = GpsFalso(ResultadoUbicacion.Fallo(FalloUbicacion.SIN_PERMISO)))
+        a.vm.seguirUbicacion()
+        a.vm.dejarDeSeguirUbicacion()
+        assertNull(a.vm.ui.value.miUbicacion)
+        assertEquals(1, a.gps.pedidas.size)
+        assertEquals(false, a.vm.ui.value.ubicacion?.fueraDeZona)
+    }
+
+    @Test
+    fun sinAceptarElAvisoNoLeeLaUbicacion() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy(acepto = false)) }))
+        val a = armar(s)
+        a.vm.seguirUbicacion()
+        a.vm.dejarDeSeguirUbicacion()
+        assertTrue(a.gps.pedidas.isEmpty())
+    }
+
+    @Test
+    fun dosPantallasSiguenLaUbicacionYSoloSeDetieneAlSalirLaUltima() = runTest {
+        val s = Servidor(mutableMapOf("jornada/hoy" to { json(hoy()) }))
+        val a = armar(s)
+        a.vm.seguirUbicacion()
+        a.vm.seguirUbicacion()
+        a.vm.dejarDeSeguirUbicacion()
+        assertEquals(1, a.gps.pedidas.size)
+        // Sigue activo: al pasar el intervalo vuelve a leer.
+        testScheduler.advanceTimeBy(20_001)
+        assertEquals(2, a.gps.pedidas.size)
+        a.vm.dejarDeSeguirUbicacion()
+        testScheduler.advanceTimeBy(60_000)
+        assertEquals(2, a.gps.pedidas.size, "sin pantallas ya no lee")
     }
 }

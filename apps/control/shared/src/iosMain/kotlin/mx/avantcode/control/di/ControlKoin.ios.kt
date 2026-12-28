@@ -12,12 +12,16 @@ import mx.avantcode.control.ui.ContrasenaViewModel
 import mx.avantcode.control.ui.DosPasosViewModel
 import mx.avantcode.control.ui.EntrarViewModel
 import mx.avantcode.control.ui.AvisosViewModel
+import mx.avantcode.control.ui.ActividadesViewModel
 import mx.avantcode.control.ui.HoyViewModel
 import mx.avantcode.control.ui.KioscoViewModel
 import mx.avantcode.control.ui.PerfilViewModel
 import mx.avantcode.control.ui.PinViewModel
+import mx.avantcode.control.ui.CuentaDosPasosViewModel
 import mx.avantcode.control.ui.RaizViewModel
 import mx.avantcode.control.ui.RegistrosViewModel
+import mx.avantcode.control.ui.PorResolverViewModel
+import mx.avantcode.control.ui.EquipoHoyViewModel
 import mx.avantcode.core.auth.AlmacenSeguro
 import mx.avantcode.core.auth.AlmacenSeguroIos
 import mx.avantcode.core.common.Ambiente
@@ -48,8 +52,12 @@ object ControlViewModels : KoinComponent {
     fun perfil(): PerfilViewModel = get()
     fun hoy(): HoyViewModel = get()
     fun registros(): RegistrosViewModel = get()
+    fun actividades(): ActividadesViewModel = get()
     fun avisos(): AvisosViewModel = get()
+    fun porResolver(): PorResolverViewModel = get()
+    fun equipoHoy(): EquipoHoyViewModel = get()
     fun pin(): PinViewModel = get()
+    fun cuentaDosPasos(): CuentaDosPasosViewModel = get()
     fun kiosco(): KioscoViewModel = get()
     fun buzon(): BuzonEnlaces = get()
     fun modoKiosco(): ModoKiosco = get()

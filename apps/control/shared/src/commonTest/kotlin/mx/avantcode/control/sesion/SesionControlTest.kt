@@ -189,7 +189,7 @@ class SesionControlTest {
         val s = Servidor(mapOf("auth/yo" to { falla(HttpStatusCode.Forbidden, "EMPRESA_SUSPENDIDA", "Tu empresa está suspendida.") }))
         val (sesion) = armar(s, almacen)
         sesion.restaurar()
-        assertEquals(EstadoControl.SinSesion("Tu empresa está suspendida."), sesion.estado.value)
+        assertEquals(EstadoControl.SinSesion(TEXTO_EMPRESA_SUSPENDIDA), sesion.estado.value)
     }
 
     @Test

@@ -85,6 +85,51 @@ const totp = (s, t = Date.now()) => { const c = Buffer.alloc(8); c.writeBigUInt6
     }
     console.log(`✓ ${p.nombre.padEnd(20)} ${correo.padEnd(24)} ${p.rol.padEnd(13)} marca: ${p.metodo}${p.temporal ? ' · contraseña temporal' : ''}${p.dosPasos ? ' · dos pasos' : ''}`);
   }
+  // 4. Historial de Empleado Uno, relativo a hoy (las pruebas de iOS y el demo lo usan). Hoy queda libre para marcar.
+  //    Antier: jornada sin conexión (entrada validada, descanso rechazado, salida «en revisión»).
+  //    Ayer: no marcó y pidió dos correcciones, aprobadas. El orden importa: un marcaje sin conexión no se
+  //    acepta si ya hay otro posterior.
+  const fechaLocal = (dias) => new Date(Date.now() - 6 * 3600000 - dias * 86400000).toISOString().slice(0, 10); // CDMX, UTC-6
+  const instante = (dias, hora) => `${fechaLocal(dias)}T${hora}:00-06:00`;
+  const uno = await entrar(`empleado1@${DOMINIO}`);
+  const admin = await entrar(`admin@${DOMINIO}`);
+  await llamar('POST', '/jornada/aviso-ubicacion', {}, uno);
+  const sinConexion = {};
+  for (const [tipo, hora] of [['entrada', '09:02'], ['inicio_descanso', '14:00'], ['fin_descanso', '15:00'], ['salida', '18:05']]) {
+    const r = await llamar('POST', '/jornada/marcar', {
+      tipo, latitud: 19.4327, longitud: -99.1331, precision: 15, equipo: 'app',
+      id_cliente: crypto.randomUUID(), origen: 'sin_conexion', hora_dispositivo: instante(2, hora),
+    }, uno, { 'User-Agent': 'AvantCodeControl/siembra' });
+    sinConexion[tipo] = r.marcaje?.id ?? r.marcaje?.id_marcaje;
+  }
+  await llamar('POST', `/jornada/marcajes/${sinConexion.entrada}/revisar`, { decision: 'validar' }, admin);
+  for (const tipo of ['inicio_descanso', 'fin_descanso']) {
+    await llamar('POST', `/jornada/marcajes/${sinConexion[tipo]}/revisar`, { decision: 'rechazar', motivo: 'No coincide con la cámara de la sucursal.' }, admin);
+  }
+  for (const [tipo, hora] of [['entrada', '09:00'], ['salida', '18:00']]) {
+    const { correccion } = await llamar('POST', '/jornada/correcciones', { tipo, fecha: fechaLocal(1), hora, motivo: 'Olvidé marcar desde la app.' }, uno);
+    await llamar('POST', `/jornada/correcciones/${correccion.id_correccion ?? correccion.id}/resolver`, { decision: 'aprobar' }, admin);
+  }
+  // PIN del kiosco (los que usan el demo y testModoKiosco): 101 → 1357, 104 → 2468, 105 → 2580.
+  for (const [correo, pin] of [[`empleado1@${DOMINIO}`, '1357'], [`empleado4@${DOMINIO}`, '2468'], [`admin@${DOMINIO}`, '2580']]) {
+    await llamar('POST', '/cuenta/pin', { pin, contrasena: CONTRASENA }, correo === `empleado1@${DOMINIO}` ? uno : correo === `admin@${DOMINIO}` ? admin : await entrar(correo));
+  }
+  console.log(`✓ Historial de Empleado Uno: ${fechaLocal(2)} sin conexión (1 validado, 2 rechazados, 1 en revisión) y ${fechaLocal(1)} con 2 correcciones aprobadas`);
+  // 5. Actividades de Empleado Uno (C5 de SP-06B): una por estado que la persona puede avanzar, una vencida y una en revisión.
+  const { personas } = await llamar('GET', '/actividades', null, admin);
+  const idUno = personas.find((p) => p.nombre === 'Empleado Uno')?.id;
+  const fechaFutura = (dias) => fechaLocal(-dias);
+  const actividades = [
+    { titulo: 'Contar el inventario de la vitrina', descripcion: 'Anota las piezas de cada repisa y súbelo en la hoja del equipo.', prioridad: 'alta', fecha_limite: fechaFutura(2) },
+    { titulo: 'Revisar precios de la promoción', prioridad: 'media', fecha_limite: fechaLocal(1) },
+    { titulo: 'Ordenar el almacén', descripcion: 'Cajas nuevas al fondo, devoluciones a la entrada.', prioridad: 'baja' },
+  ];
+  const creadas = [];
+  for (const a of actividades) creadas.push((await llamar('POST', '/actividades', { ...a, id_asignado: idUno }, admin)).actividad);
+  await llamar('PATCH', `/actividades/${creadas[2].id}`, { estado: 'en_progreso' }, uno);
+  await llamar('PATCH', `/actividades/${creadas[2].id}`, { estado: 'en_revision' }, uno);
+  console.log('✓ Actividades de Empleado Uno: 2 pendientes (una vencida) y 1 en revisión');
+
   fs.writeFileSync(path.join(__dirname, '.secretos-2fa.json'), JSON.stringify(secretos, null, 2), { mode: 0o600 });
   fs.writeFileSync(path.join(__dirname, '.llave-kiosco'), llave, { mode: 0o600 });
   await db.end();

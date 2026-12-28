@@ -113,6 +113,7 @@ class KioscoViewModelTest {
         assertEquals(PasoKiosco.LISTO, k.vm.ui.value.paso)
         assertEquals(Tono.OK, k.vm.ui.value.mensaje?.tono)
         assertEquals("", k.vm.ui.value.pin, "el PIN no se queda en memoria")
+        assertEquals(1, k.vm.ui.value.marcajesConfirmados, "A3: el destello se anima cuando sube este contador")
 
         // 5 s después de marcar vuelve al inicio para la siguiente persona.
         advanceTimeBy(KioscoViewModel.LISTO_MS + 1)

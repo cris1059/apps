@@ -26,7 +26,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** «Cerrar sesión» con marcajes sin enviar: primero intenta enviarlos y, si quedan, pregunta antes de salir. */
+/** «Cerrar sesión» siempre pregunta (E7); con marcajes sin enviar primero intenta enviarlos y, si quedan, lo dice. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SalidaConPendientesTest {
     @BeforeTest fun antes() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -65,12 +65,27 @@ class SalidaConPendientesTest {
     private val acepta: Ruta = { json(aceptado, HttpStatusCode.Created) }
 
     @Test
-    fun sinPendientesSaleDeUnaVezComoAntes() = runTest {
+    fun sinPendientesPreguntaConLaConfirmacionSimple() = runTest {
         val a = armar(pendientes = 0, marcar = sinRed)
         a.vm.pedirCerrarSesion()
-        assertNull(a.vm.confirmacionSalida.value)
-        assertIs<EstadoControl.SinSesion>(a.s.sesion.estado.value)
+        val c = assertNotNull(a.vm.confirmacionSalida.value, "E7: siempre se pregunta")
+        assertEquals("¿Cerrar sesión?", c.titulo)
+        assertEquals("Para volver a entrar necesitarás tu correo y tu contraseña.", c.texto)
+        assertEquals("Cerrar sesión", c.confirmar)
+        assertEquals("Cancelar", c.cancelar)
+        assertIs<EstadoControl.Activa>(a.s.sesion.estado.value, "no sale hasta confirmar")
         assertEquals(0, a.s.cuerpos("jornada/marcar").size)
+        a.vm.confirmarSalida()
+        assertIs<EstadoControl.SinSesion>(a.s.sesion.estado.value)
+    }
+
+    @Test
+    fun sinPendientesCancelarSeQuedaConLaSesion() = runTest {
+        val a = armar(pendientes = 0, marcar = sinRed)
+        a.vm.pedirCerrarSesion()
+        a.vm.cancelarSalida()
+        assertNull(a.vm.confirmacionSalida.value)
+        assertIs<EstadoControl.Activa>(a.s.sesion.estado.value)
     }
 
     @Test
@@ -78,6 +93,7 @@ class SalidaConPendientesTest {
         val a = armar(pendientes = 2, hayRed = false, marcar = sinRed)
         a.vm.pedirCerrarSesion()
         val c = assertNotNull(a.vm.confirmacionSalida.value)
+        assertEquals("Marcajes sin enviar", c.titulo)
         assertEquals("Tienes 2 marcajes sin enviar. Si cierras sesión ahora, podrían no registrarse.", c.texto)
         assertEquals("Cerrar sesión de todos modos", c.confirmar)
         assertEquals("Cancelar", c.cancelar)
@@ -106,13 +122,15 @@ class SalidaConPendientesTest {
     }
 
     @Test
-    fun conRedEnviaLaColaYSiSeVaciaSaleSinPreguntar() = runTest {
+    fun conRedEnviaLaColaYSiSeVaciaPreguntaLoSimple() = runTest {
         val a = armar(pendientes = 2, marcar = acepta)
         a.vm.pedirCerrarSesion()
         assertEquals(2, a.s.cuerpos("jornada/marcar").size)
-        assertNull(a.vm.confirmacionSalida.value)
-        assertIs<EstadoControl.SinSesion>(a.s.sesion.estado.value)
         assertEquals(0, a.cola.de(7).size)
+        val c = assertNotNull(a.vm.confirmacionSalida.value)
+        assertEquals(0, c.pendientes)
+        assertEquals("¿Cerrar sesión?", c.titulo)
+        assertIs<EstadoControl.Activa>(a.s.sesion.estado.value)
     }
 
     @Test
@@ -130,8 +148,8 @@ class SalidaConPendientesTest {
         val a = armar(pendientes = 0, hayRed = false, marcar = sinRed)
         a.cola.agregar(pendiente(2, usuario = 99))
         a.vm.pedirCerrarSesion()
-        assertNull(a.vm.confirmacionSalida.value)
-        assertIs<EstadoControl.SinSesion>(a.s.sesion.estado.value)
+        assertEquals(0, assertNotNull(a.vm.confirmacionSalida.value).pendientes)
+        assertIs<EstadoControl.Activa>(a.s.sesion.estado.value)
     }
 
     @Test

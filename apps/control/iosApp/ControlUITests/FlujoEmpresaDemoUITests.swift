@@ -15,6 +15,7 @@ final class FlujoEmpresaDemoUITests: XCTestCase {
         if app.tabBars.buttons["Perfil"].waitForExistence(timeout: 5) {
             app.tabBars.buttons["Perfil"].tap()
             app.buttons["Cerrar sesión"].tap()
+            confirmarCierreDeSesion(app)
         }
         let c = app.textFields["Correo"]
         XCTAssertTrue(c.waitForExistence(timeout: 15))
@@ -58,17 +59,13 @@ final class FlujoEmpresaDemoUITests: XCTestCase {
         attach("demo-3-avisos")
     }
 
-    /// C8: los marcajes rechazados de empleado1 se ven en Hoy y Registros con «Rechazado» y «Pedir corrección».
+    /// C8: los marcajes rechazados de empleado1 (antier, los siembra `sembrar-empresa.js`) se ven en Registros
+    /// con «Rechazado» y «Pedir corrección». Hoy solo muestra los de hoy, y la siembra deja hoy libre.
     func testMarcajesRechazados() {
         let app = XCUIApplication()
         app.launch()
         entrar(app, "empleado1@ejemplo.mx")
         XCTAssertTrue(app.tabBars.buttons["Registros"].waitForExistence(timeout: 15))
-        attach("rechazados-1-hoy")
-        let rechazadoHoy = app.staticTexts["Rechazado"].firstMatch
-        for _ in 0..<4 where !rechazadoHoy.isHittable { app.swipeUp() }
-        XCTAssertTrue(rechazadoHoy.waitForExistence(timeout: 5))
-        attach("rechazados-2-hoy-abajo")
         app.tabBars.buttons["Registros"].tap()
         let rechazadoRegistros = app.staticTexts["Rechazado"].firstMatch
         for _ in 0..<12 where !rechazadoRegistros.isHittable { app.swipeUp() }
@@ -103,6 +100,7 @@ final class FlujoEmpresaDemoUITests: XCTestCase {
         if app.tabBars.buttons["Perfil"].waitForExistence(timeout: 5) {
             app.tabBars.buttons["Perfil"].tap()
             app.buttons["Cerrar sesión"].tap()
+            confirmarCierreDeSesion(app)
         }
         // Si una corrida anterior dejó el kiosco activo, se usa ese.
         let usar = app.buttons["Usar este equipo como kiosco"]

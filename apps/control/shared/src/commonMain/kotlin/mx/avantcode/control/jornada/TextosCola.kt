@@ -48,6 +48,11 @@ const val SALIDA_TITULO = "Marcajes sin enviar"
 const val SALIDA_CONFIRMAR = "Cerrar sesión de todos modos"
 const val SALIDA_CANCELAR = "Cancelar"
 
+/* Confirmación de siempre al cerrar sesión (E7), cuando no hay marcajes sin enviar. */
+const val SALIDA_SIMPLE_TITULO = "¿Cerrar sesión?"
+const val SALIDA_SIMPLE_TEXTO = "Para volver a entrar necesitarás tu correo y tu contraseña."
+const val SALIDA_SIMPLE_CONFIRMAR = "Cerrar sesión"
+
 /** «Tienes 2 marcajes sin enviar. Si cierras sesión ahora, podrían no registrarse.» */
 fun textoSalidaConPendientes(n: Int): String =
     if (n == 1) "Tienes 1 marcaje sin enviar. Si cierras sesión ahora, podría no registrarse."

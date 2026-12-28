@@ -75,11 +75,11 @@ private struct KioscoActivo: View {
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
             p.vm.lectorDePantalla(activo: UIAccessibility.isVoiceOverRunning)
         }
-        .onChange(of: p.ui.mensaje?.texto) { _, _ in
+        .sensoryFeedback(trigger: p.ui.mensaje?.texto) { _, _ -> SensoryFeedback? in
             switch p.ui.mensaje?.tono {
-            case .ok: UINotificationFeedbackGenerator().notificationOccurred(.success)
-            case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
-            default: break
+            case .ok: .success
+            case .error: .error
+            default: nil
             }
         }
         .alert(TextosKioscoKt.KIOSCO_SALIR_TITULO, isPresented: $confirmarSalida) {
@@ -97,7 +97,7 @@ private struct TarjetaKiosco<Contenido: View>: View {
         VStack(spacing: Espacio.l) { contenido() }
             .padding(Espacio.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.acTarjeta, in: RoundedRectangle(cornerRadius: Radio.grande))
+            .tarjetaAC()
     }
 }
 
@@ -120,7 +120,7 @@ private struct Encabezado: View {
                 .simultaneousGesture(LongPressGesture(minimumDuration: 1).onEnded { _ in alSalir() })
                 .accessibilityHint(TextosKioscoKt.KIOSCO_SALIR_PISTA)
                 .accessibilityAction(named: TextosKioscoKt.KIOSCO_SALIR_ACCION, alSalir)
-            Text(p.ui.lugar).font(.ac(.callout)).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
+            Text(p.ui.lugar).font(.acEtiqueta()).foregroundStyle(Color.acTexto3).multilineTextAlignment(.center)
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let hora = p.vm.hora()
                 Text(TextosJornadaKt.formatoHora(hhmm: hora, de24: usa24Horas)).font(.ac(tamano: tamanoHora, .semibold, titulo: true)).monospacedDigit().foregroundStyle(Color.acTexto)
@@ -173,19 +173,22 @@ private struct Marcar: View {
                         Group { if ui.ocupado { ProgressView() } else { Text(t.accion).font(.ac(.title3, .semibold)) } }
                             .frame(maxWidth: .infinity, minHeight: Altura.botonGrande)
                     }
-                    .foregroundStyle(principal ? Color.acBlanco : Color.acTexto)
-                    .background(principal ? Color.acNegro : Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
+                    .buttonStyle(EstiloBotonAC(variante: principal ? .principal : .tenue, atenuar: !ui.ocupado))
                     .disabled(ui.ocupado)
                 }
                 BotonTexto(texto: TextosKioscoKt.KIOSCO_BOTON_NO_SOY_YO, alPulsar: p.vm.reiniciar)
             case .listo:
-                if let m = ui.mensaje { AvisoTono(t: m) }
-                Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_LISTO).frame(maxWidth: .infinity, minHeight: Altura.boton) }
-                    .foregroundStyle(Color.acTexto)
-                    .background(Color.acTexto.opacity(Opacidad.botonTenue), in: Capsule())
+                // Destello (A3) al terminar un marcaje confirmado: solo con éxito, no con un error ni con uno anterior.
+                ConDestello(disparos: ui.mensaje?.tono == .ok ? Int(ui.marcajesConfirmados) : 0, reproducirAlEntrar: true) {
+                    VStack(alignment: .leading, spacing: Espacio.l) {
+                        if let m = ui.mensaje { AvisoTono(t: m) }
+                        Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_LISTO).frame(maxWidth: .infinity, minHeight: Altura.boton) }
+                            .buttonStyle(EstiloBotonAC(variante: .tenue))
+                    }
+                }
             default:
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(ui.etiqueta).font(.ac(.subheadline, .medium)).foregroundStyle(Color.acTexto3)
+                    Text(ui.etiqueta).font(.acEtiqueta(.medium)).foregroundStyle(Color.acTexto3)
                     Text(ui.pantalla.isEmpty ? " " : ui.pantalla)
                         .font(.ac(.title, .semibold)).kerning(6).monospacedDigit()
                         // Un número largo se reduce o pasa a otra línea; no se corta.
@@ -206,8 +209,7 @@ private struct Marcar: View {
                 } else {
                     HStack(spacing: Espacio.s) {
                         Button { p.vm.reiniciar() } label: { Text(TextosKioscoKt.KIOSCO_BOTON_VOLVER).frame(maxWidth: .infinity, minHeight: Altura.boton) }
-                            .foregroundStyle(Color.acTexto)
-                            .overlay(Capsule().stroke(Color.acBorde))
+                            .buttonStyle(EstiloBotonAC(variante: .secundario))
                         BotonPrincipal(texto: TextosSesionKt.BOTON_ENTRAR, habilitado: ui.puedeEntrar, cargando: ui.ocupado, alPulsar: p.vm.entrar)
                     }
                 }
@@ -241,8 +243,7 @@ private struct Teclado: View {
                                 .font(.ac(.title, .semibold))
                                 .frame(maxWidth: .infinity, minHeight: Altura.botonGrande)
                             }
-                            .foregroundStyle(Color.acTexto)
-                            .background(Color.acTexto.opacity(Opacidad.botonTenue), in: RoundedRectangle(cornerRadius: Radio.chico))
+                            .buttonStyle(EstiloBotonAC(variante: .tenue, radio: Radio.chico))
                             .accessibilityLabel(t == "⌫" ? TextosKioscoKt.KIOSCO_BOTON_BORRAR : t)
                         }
                     }
@@ -253,13 +254,15 @@ private struct Teclado: View {
 }
 
 /// QR con CoreImage (corrección media, como la web). Negro sobre blanco para que lo lea cualquier cámara.
-private struct CodigoQR: View {
+/// También lo usa Perfil para la app autenticadora (dos pasos), con su propia `descripcion`.
+struct CodigoQR: View {
     let valor: String
+    var descripcion: String = TextosKioscoKt.KIOSCO_QR_DESCRIPCION
 
     var body: some View {
         if let imagen = Self.imagen(valor) {
             Image(uiImage: imagen).interpolation(.none).resizable().scaledToFit()
-                .accessibilityLabel(TextosKioscoKt.KIOSCO_QR_DESCRIPCION)
+                .accessibilityLabel(descripcion)
         }
     }
 

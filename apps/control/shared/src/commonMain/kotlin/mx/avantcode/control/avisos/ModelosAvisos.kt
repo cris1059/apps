@@ -47,6 +47,10 @@ internal data class RespuestaPreferencias(val canales: Canales = Canales(), val 
 sealed interface DestinoAviso {
     data object Registros : DestinoAviso
     data object Hoy : DestinoAviso
+    /** Pestaña Equipo › Por resolver (quien gestiona, F5). */
+    data object PorResolver : DestinoAviso
+    /** Pestaña Equipo › Equipo hoy (quien gestiona, F5). */
+    data object EquipoHoy : DestinoAviso
     /** Lo que solo existe en el panel web (solicitudes, calendario, actividades…). */
     data class Web(val url: String) : DestinoAviso
 }

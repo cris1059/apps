@@ -56,7 +56,7 @@ class TextosJornadaTest {
         assertEquals("Matriz · sin geocerca", textoLugar(base.copy(lugar = Lugar("Matriz", 150, conGeocerca = false))))
         assertEquals("De viaje (desde cualquier lugar)", textoLugar(base.copy(modalidad = "viaje")))
         assertEquals("Sin turno asignado", textoTurno(base))
-        assertEquals("09:00 a 18:00 (tolerancia 10 min)", textoTurno(base.copy(turno = Turno("Matutino", "09:00", "18:00", 10))))
+        assertEquals("Matutino · 09:00 a 18:00 (tolerancia 10 min)", textoTurno(base.copy(turno = Turno("Matutino", "09:00", "18:00", 10))))
         assertEquals("Hoy no te toca trabajar", textoTurno(base.copy(turno = Turno("Matutino", "09:00", "18:00", 10, hoy = false))))
     }
 }

@@ -7,17 +7,21 @@ package mx.avantcode.control.jornada
 
 fun saludoHoy(nombre: String) = "Hola, $nombre"
 
+/** Segunda línea del encabezado de Hoy, en gris: «Empresa Demo · Lunes, 15 de diciembre» (B1). */
+fun lineaEmpresaFecha(empresa: String?, fecha: String): String =
+    listOfNotNull(empresa?.trim()?.takeIf { it.isNotEmpty() }, fechaLarga(fecha).replaceFirstChar { it.uppercase() }).joinToString(" · ")
+
 const val HOY_CARGANDO = "Cargando tu jornada…"
 const val HOY_MARCANDO_CON_QR = "Marcando con el código QR del kiosco"
 const val HOY_BOTON_CANCELAR_QR = "Cancelar QR"
-const val HOY_BOTON_AVISO_PRIVACIDAD = "Aviso de privacidad"
 const val HOY_BOTON_ACEPTO_AVISO = "Entendido, acepto"
 const val HOY_BOTON_MARCAR_CON_QR = "Marcar con QR del kiosco"
 const val HOY_BOTON_ABRIR_AJUSTES = "Abrir ajustes"
 
 const val HOY_ETIQUETA_LUGAR = "Lugar"
 const val HOY_ETIQUETA_TURNO = "Mi turno"
-const val HOY_ETIQUETA_TIEMPO_TRABAJADO = "Tiempo trabajado hoy"
+const val HOY_ETIQUETA_TIEMPO_TRABAJADO = "Tiempo hoy"
+const val HOY_TITULO_UBICACION = "Tu lugar"
 
 const val HOY_TITULO_REGISTROS = "Tus registros de hoy"
 const val HOY_SIN_REGISTROS = "Todavía no hay registros."

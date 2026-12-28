@@ -19,6 +19,7 @@ biometric = "1.4.0"
 fragment = "1.9.1"
 code-scanner = "16.1.0"
 zxing = "3.5.3"
+osmdroid = "6.1.20"
 
 # SDK Android
 android-compileSdk = "37"
@@ -66,6 +67,7 @@ androidx-fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "
 # Lector de QR de Google (Play Services): su propia pantalla de cámara, sin permiso de cámara
 play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "code-scanner" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 
 # Para build-logic (convention plugins)
 gradlePlugin-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

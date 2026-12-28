@@ -14,6 +14,7 @@ final class FlujoJornadaUITests: XCTestCase {
         if app.tabBars.buttons["Perfil"].waitForExistence(timeout: 5) {
             app.tabBars.buttons["Perfil"].tap()
             app.buttons["Cerrar sesión"].tap()
+            confirmarCierreDeSesion(app)
         }
 
         let correo = app.textFields["Correo"]

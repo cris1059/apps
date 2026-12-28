@@ -50,6 +50,8 @@ data class KioscoUi(
     val siguientes: List<TipoMarcaje> = emptyList(),
     val mensaje: TextoConTono? = null,
     val ocupado: Boolean = false,
+    /** Marcajes que confirmó el servidor desde que se abrió el kiosco; el destello (A3) se anima cuando sube. */
+    val marcajesConfirmados: Int = 0,
 ) {
     /**
      * El código tal como se escribió (el campo no se reescribe mientras el teclado compone: se perderían letras);
@@ -227,12 +229,18 @@ class KioscoViewModel internal constructor(
         if (s.paso != PasoKiosco.ELEGIR || s.ocupado) return
         _ui.update { it.copy(ocupado = true) }
         viewModelScope.launch {
+            var confirmado = false
             val mensaje = when (val r = api.marcar(s.numero, s.pin, tipo)) {
-                is Resultado.Exito -> TextoConTono(r.valor.mensaje, Tono.OK)
+                is Resultado.Exito -> { confirmado = true; TextoConTono(r.valor.mensaje, Tono.OK) }
                 is Resultado.Fallo -> TextoConTono(mensajeDe(r.error), Tono.ERROR).also { revisarInactivo(r.error) }
             }
             // El PIN ya no hace falta: se borra en cuanto se marca.
-            _ui.update { it.copy(ocupado = false, paso = PasoKiosco.LISTO, pin = "", mensaje = mensaje) }
+            _ui.update {
+                it.copy(
+                    ocupado = false, paso = PasoKiosco.LISTO, pin = "", mensaje = mensaje,
+                    marcajesConfirmados = it.marcajesConfirmados + if (confirmado) 1 else 0,
+                )
+            }
             vigilar()
         }
     }

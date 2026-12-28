@@ -8,11 +8,21 @@ final class PermisoUbicacion: NSObject, ObservableObject, CLLocationManagerDeleg
     private let gestor = CLLocationManager()
     private var pendiente: (() -> Void)?
     var alNegar: () -> Void = {}
+    /// Ya hay permiso (exacto o aproximado): el mapa de Hoy puede leer la ubicación (C1).
+    @Published private(set) var concedido = false
+    /// El permiso se negó (o está restringido): Hoy muestra el banner con «Abrir ajustes» (E6).
+    @Published private(set) var negado = false
 
     override init() {
         super.init()
         gestor.delegate = self
+        concedido = Self.esConcedido(gestor.authorizationStatus)
+        negado = Self.esNegado(gestor.authorizationStatus)
     }
+
+    private static func esNegado(_ e: CLAuthorizationStatus) -> Bool { e == .denied || e == .restricted }
+
+    private static func esConcedido(_ e: CLAuthorizationStatus) -> Bool { e == .authorizedWhenInUse || e == .authorizedAlways }
 
     func conUbicacion(_ accion: @escaping () -> Void) {
         switch gestor.authorizationStatus {
@@ -31,6 +41,8 @@ final class PermisoUbicacion: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     private func resolver() {
+        concedido = Self.esConcedido(gestor.authorizationStatus)
+        negado = Self.esNegado(gestor.authorizationStatus)
         guard let accion = pendiente else { return }
         switch gestor.authorizationStatus {
         case .notDetermined:

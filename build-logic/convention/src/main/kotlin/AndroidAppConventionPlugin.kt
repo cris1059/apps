@@ -47,6 +47,7 @@ class AndroidAppConventionPlugin : Plugin<Project> {
             buildTypes {
                 getByName("release") {
                     isMinifyEnabled = true
+                    isShrinkResources = true // el mapping.txt de cada versión se sube a Play
                     proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
                 }
             }

@@ -8,6 +8,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import mx.avantcode.control.android.comun.BotonAC
+import mx.avantcode.control.android.comun.VarianteBoton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -30,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.avantcode.control.android.comun.BotonPrincipal
 import mx.avantcode.control.android.comun.BotonTexto
 import mx.avantcode.control.android.comun.Campo
+import mx.avantcode.control.android.comun.EnlacesLegales
 import mx.avantcode.control.android.comun.MensajeError
 import mx.avantcode.control.android.comun.PantallaFormulario
 import mx.avantcode.control.kiosco.ModoKiosco
@@ -73,6 +76,7 @@ fun EntrarPantalla(aviso: String?, vm: EntrarViewModel = koinViewModel(), kiosco
         BotonTexto(BOTON_OLVIDE) { olvide = true }
         // Tableta de la sucursal: se activa con el código de «Kioscos y dispositivos».
         BotonTexto(BOTON_USAR_KIOSCO, kiosco::empezarActivacion)
+        EnlacesLegales()
     }
     if (olvide) HojaOlvide(alCerrar = { olvide = false })
 }
@@ -84,7 +88,7 @@ private fun HojaOlvide(alCerrar: () -> Unit) {
     @Suppress("DEPRECATION")
     val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val navegador = LocalUriHandler.current
-    ModalBottomSheet(onDismissRequest = alCerrar, sheetState = hoja) {
+    ModalBottomSheet(onDismissRequest = alCerrar, sheetState = hoja, shape = RoundedCornerShape(topStart = RadiosAC.hoja.dp, topEnd = RadiosAC.hoja.dp)) {
         Column(
             Modifier.padding(horizontal = EspaciadoAC.xl.dp).padding(bottom = EspaciadoAC.xl.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp),
@@ -92,10 +96,10 @@ private fun HojaOlvide(alCerrar: () -> Unit) {
             Text(TITULO_OLVIDE, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Text(TEXTO_OLVIDE_EQUIPO, style = MaterialTheme.typography.bodyLarge)
             Text(TEXTO_OLVIDE_DUENO, style = MaterialTheme.typography.bodyLarge)
-            OutlinedButton(
-                onClick = { navegador.openUri("mailto:$CORREO_CONTACTO") },
-                shape = RoundedCornerShape(RadiosAC.pastilla.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
+            BotonAC(
+                { navegador.openUri("mailto:$CORREO_CONTACTO") },
+                Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp),
+                variante = VarianteBoton.Secundario,
             ) { Text(BOTON_ESCRIBIR_CONTACTO) }
             BotonPrincipal(BOTON_VOLVER_ENTRAR, alCerrar)
         }

@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +74,13 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import mx.avantcode.control.android.comun.BotonAC
 import mx.avantcode.control.android.comun.BotonPrincipal
+import mx.avantcode.control.android.comun.ConDestello
+import mx.avantcode.control.android.comun.VarianteBoton
+import mx.avantcode.control.android.comun.bordeTarjeta
+import mx.avantcode.control.android.comun.sombraTarjeta
+import androidx.compose.material3.LocalContentColor
 import mx.avantcode.control.android.comun.BotonTexto
 import mx.avantcode.control.android.comun.Campo
 import mx.avantcode.control.android.comun.PantallaFormulario
@@ -219,15 +224,16 @@ private fun KioscoActivo(vm: KioscoViewModel) {
             onDismissRequest = { confirmarSalida = false },
             title = { Text(KIOSCO_SALIR_TITULO) },
             text = { Text(KIOSCO_SALIR_MENSAJE) },
-            confirmButton = { TextButton(onClick = { confirmarSalida = false; vm.salirDelModo() }) { Text(KIOSCO_SALIR_ACCION) } },
-            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text(KIOSCO_CANCELAR) } },
+            // D9: lima al presionar (decidido por el usuario el 2026-12-16).
+            confirmButton = { BotonAC({ confirmarSalida = false; vm.salirDelModo() }, variante = VarianteBoton.Texto) { Text(KIOSCO_SALIR_ACCION) } },
+            dismissButton = { BotonAC({ confirmarSalida = false }, variante = VarianteBoton.Texto) { Text(KIOSCO_CANCELAR) } },
         )
     }
 }
 
 @Composable
 private fun Tarjeta(modifier: Modifier, contenido: @Composable ColumnScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(RadiosAC.grande.dp), modifier = modifier) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(RadiosAC.grande.dp), border = bordeTarjeta(), modifier = modifier.sombraTarjeta()) {
         Column(
             Modifier.padding(EspaciadoAC.xl.dp),
             verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp, Alignment.CenterVertically),
@@ -313,14 +319,18 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
                 val texto: @Composable () -> Unit = {
                     if (ui.ocupado) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(t.accion, style = MaterialTheme.typography.titleMedium)
                 }
-                if (principal) Button(onClick = { vm.marcar(t) }, enabled = !ui.ocupado, modifier = mod) { texto() }
-                else OutlinedButton(onClick = { vm.marcar(t) }, enabled = !ui.ocupado, modifier = mod) { texto() }
+                BotonAC({ vm.marcar(t) }, mod, variante = if (principal) VarianteBoton.Principal else VarianteBoton.Secundario, habilitado = !ui.ocupado) { texto() }
             }
             BotonTexto(KIOSCO_BOTON_NO_SOY_YO, vm::reiniciar)
         }
         PasoKiosco.LISTO -> {
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ui.mensaje?.let { Aviso(it) } }
-            OutlinedButton(onClick = vm::reiniciar, modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) { Text(KIOSCO_BOTON_LISTO) }
+            // Destello (A3) al terminar un marcaje confirmado: solo con éxito, no con un error ni con un marcaje anterior.
+            ConDestello(if (ui.mensaje?.tono == Tono.OK) ui.marcajesConfirmados else 0, Modifier.fillMaxWidth(), reproducirAlEntrar = true) {
+                Column(verticalArrangement = Arrangement.spacedBy(EspaciadoAC.l.dp)) {
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ui.mensaje?.let { Aviso(it) } }
+                    BotonAC(vm::reiniciar, Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp), variante = VarianteBoton.Secundario) { Text(KIOSCO_BOTON_LISTO) }
+                }
+            }
         }
         PasoKiosco.NUMERO, PasoKiosco.PIN -> {
             Column(verticalArrangement = Arrangement.spacedBy(EspaciadoAC.xs.dp)) {
@@ -344,14 +354,14 @@ private fun ColumnScope.Marcar(ui: KioscoUi, vm: KioscoViewModel) {
             ui.mensaje?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Aviso(it) } }
             Teclado(alDigito = vm::digito, alBorrar = vm::borrar)
             if (ui.paso == PasoKiosco.NUMERO) {
-                Button(onClick = vm::continuar, enabled = ui.numero.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp)) {
+                BotonAC(vm::continuar, Modifier.fillMaxWidth().heightIn(min = AlturasAC.boton.dp), habilitado = ui.numero.isNotEmpty()) {
                     Text(KIOSCO_BOTON_CONTINUAR, style = MaterialTheme.typography.titleMedium)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(EspaciadoAC.s.dp)) {
-                    OutlinedButton(onClick = vm::reiniciar, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) { Text(KIOSCO_BOTON_VOLVER) }
-                    Button(onClick = vm::entrar, enabled = ui.puedeEntrar, modifier = Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp)) {
-                        if (ui.ocupado) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(BOTON_ENTRAR, style = MaterialTheme.typography.titleMedium)
+                    BotonAC(vm::reiniciar, Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp), variante = VarianteBoton.Secundario) { Text(KIOSCO_BOTON_VOLVER) }
+                    BotonAC(vm::entrar, Modifier.weight(1f).heightIn(min = AlturasAC.boton.dp), habilitado = ui.puedeEntrar, cargando = ui.ocupado) {
+                        if (ui.ocupado) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current) else Text(BOTON_ENTRAR, style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -376,17 +386,11 @@ private fun Teclado(alDigito: (Char) -> Unit, alBorrar: () -> Unit) {
                     val mod = Modifier.weight(1f).heightIn(min = AlturasAC.botonGrande.dp)
                     when (t) {
                         "" -> Spacer(mod)
-                        "⌫" -> Button(
-                            onClick = alBorrar,
-                            modifier = mod,
-                            shape = RoundedCornerShape(RadiosAC.chico.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.botonTenue), contentColor = MaterialTheme.colorScheme.onSurface),
-                        ) { Icon(Icons.Outlined.Clear, contentDescription = KIOSCO_BOTON_BORRAR) }
-                        else -> Button(
-                            onClick = { alDigito(t[0]) },
-                            modifier = mod,
-                            shape = RoundedCornerShape(RadiosAC.chico.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = OpacidadesAC.botonTenue), contentColor = MaterialTheme.colorScheme.onSurface),
+                        "⌫" -> BotonAC(alBorrar, mod, variante = VarianteBoton.Tenue, forma = RoundedCornerShape(RadiosAC.chico.dp)) {
+                            Icon(Icons.Outlined.Clear, contentDescription = KIOSCO_BOTON_BORRAR)
+                        }
+                        else -> BotonAC(
+                            { alDigito(t[0]) }, mod, variante = VarianteBoton.Tenue, forma = RoundedCornerShape(RadiosAC.chico.dp),
                         ) { Text(t, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
                     }
                 }
@@ -395,13 +399,16 @@ private fun Teclado(alDigito: (Char) -> Unit, alBorrar: () -> Unit) {
     }
 }
 
-/** QR dibujado con ZXing (corrección media, como la web). Negro sobre blanco para que lo lea cualquier cámara. */
+/**
+ * QR dibujado con ZXing (corrección media, como la web). Negro sobre blanco para que lo lea cualquier cámara.
+ * También lo usa Perfil para la app autenticadora (dos pasos), con su propia [descripcion].
+ */
 @Composable
-private fun CodigoQR(valor: String, modifier: Modifier) {
+internal fun CodigoQR(valor: String, modifier: Modifier, descripcion: String = KIOSCO_QR_DESCRIPCION) {
     val matriz = remember(valor) {
         QRCodeWriter().encode(valor, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 0))
     }
-    Canvas(modifier.aspectRatio(1f).semantics { contentDescription = KIOSCO_QR_DESCRIPCION }) {
+    Canvas(modifier.aspectRatio(1f).semantics { contentDescription = descripcion }) {
         val celda = size.width / matriz.width
         for (y in 0 until matriz.height) for (x in 0 until matriz.width) {
             // Negro puro a propósito: el lector de QR necesita el máximo contraste con el fondo blanco.

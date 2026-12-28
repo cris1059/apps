@@ -1,7 +1,7 @@
 # Cambios de backend · AvantCode Control
 
 Repo: `web/avantcode-control/backend` · Base: `control.avantcode.mx/api`
-Estado: C1–C4, C6, B2, B3 y T1 **aprobados** por el usuario el 2026-12-11 (se programan en una rama local del repo web, sin push). C5 espera Firebase (P10); B1 espera el Team ID (P4) y la huella de Play; C7 se ve en SP-06.
+Estado: C1–C4, C6, B2, B3 y T1 **aprobados** por el usuario el 2026-12-11 (se programan en una rama local del repo web, sin push). C5 espera Firebase (P10); B1 espera el Team ID (P4) y la huella de Play; C7 se ve en SP-06. C7 (precisado), C10 y C11 están propuestos y **esperan aprobación** (2026-12-14, sección «Propuesta SP-06»).
 Decisión P7 (2026-12-11): el marcaje sin conexión se acepta y queda «en revisión».
 C8 y C9 aprobados el 2026-12-12. También confirmado: en un marcaje sin conexión cuenta la hora del teléfono y la de llegada se guarda en `recibido`.
 
@@ -19,7 +19,9 @@ C8 y C9 aprobados el 2026-12-12. También confirmado: en un marcaje sin conexió
 | T1 | `routes/jornada.js`: «Inicio/Fin de descanso registrada» → «registrado» | Concordancia en web y apps | — |
 | C8 | Validar / Rechazar marcajes «en revisión» desde el panel (quien administra). Rechazado = no cuenta en la jornada; queda en la bitácora y se avisa a la persona | El marcaje sin conexión debe poder confirmarse o descartarse | 5 |
 | C9 | Avisos al administrador por marcaje «en revisión» y por ubicación simulada (tipos nuevos en `/avisos/preferencias`) | Que quien administra se entere sin buscar | 5 |
-| C7 | Cuenta demo para revisión de App Store / Play (empresa de prueba) accesible aunque `ABIERTO` ≠ 1 | Apple/Google necesitan entrar | 6 |
+| C7 | (Precisado en SP-06, **por aprobar**) Empresa de revisión en producción, estable y que se reinicia sola: sin `prueba_vence`, sin dos pasos, app y kiosco permitidos, datos ficticios. `ABIERTO` no se toca (la API no lo revisa). Detalle abajo | Apple/Google necesitan entrar sin ayuda | 6 |
+| C10 | (**Por aprobar**) Código de kiosco reutilizable solo para la empresa de revisión. Detalle abajo | El revisor no puede activar el kiosco: hoy el código es de un uso y vence en 24 h | 6 |
+| C11 | (Opcional, **por aprobar**) Texto de `PRUEBA_TERMINADA` sin invitación a contratar cuando la petición viene de la app | Apple 3.1.1. La app ya pone su propio texto: esto es solo respaldo | 6 |
 
 Notas:
 - El modo kiosco nativo usa los endpoints existentes (`/kiosco/activar`, `/kiosco/estado`, `/kiosco/identificar`, `/kiosco/marcar`); no requiere cambios.
@@ -68,3 +70,55 @@ Público, `Cache-Control: max-age=300` → `{ version_minima: { ios, android }, 
 
 ### C9 · Avisos (programado 2026-12-12)
 Tipos nuevos en `/avisos/preferencias` (por omisión activos): `marcaje_en_revision` y `ubicacion_simulada` para quien administra, y `marcaje_revisado` para la persona.
+
+## Propuesta SP-06 · C7, C10 y C11 (por aprobar, 2026-12-14)
+Nada de esto se programa hasta que el usuario lo apruebe. Se programaría en la rama del backend y se probaría con el backend local. Fuentes revisadas: `utils/prueba.js`, `routes/kiosco.js` (`/activar`), `models/Empresa.js`, `models/Dispositivo.js`, `middleware/auth.js`.
+
+**Cómo se identifica la empresa de revisión:** con la variable de entorno `EMPRESA_REVISION_ID` (id de la empresa). No hay columna nueva ni migración. Sin la variable, nada de lo siguiente se activa, y en local apunta a «Empresa Demo».
+
+### C7 · Empresa de revisión
+- Script nuevo en el backend, `scripts/empresa-revision.js`, idempotente. Crea la empresa si no existe y, si ya existe, la **reinicia**:
+  - Empresa `activa`, `prueba_vence = null`, plan con geocercas y nombre ficticio (por ejemplo «Cafetería Demo»).
+  - Una sucursal con zona (coordenadas ficticias). Marcar fuera de zona se acepta, como hoy.
+  - Dos cuentas sin dos pasos, sin contraseña temporal y con `metodo_marcaje` que permite app y kiosco. Una de **empleado** con PIN de kiosco y otra de **administrador** (por si el revisor quiere ver «en revisión» o correcciones; P26).
+  - `acepto_ubicacion = false` en las dos, para que el revisor vea el aviso de ubicación antes del primer marcaje.
+  - Registros de ejemplo de los últimos días: jornadas completas, un marcaje «en revisión», una corrección pendiente y avisos.
+  - Al reiniciar: borra los marcajes, correcciones, avisos, sesiones de app y tokens push de esa empresa, revoca sus kioscos y vuelve a sembrar.
+- Las contraseñas y el PIN se leen de variables de entorno del servidor (`REVISION_CONTRASENA`, `REVISION_PIN`) y se copian **solo** a App Store Connect y Play Console. Nunca van en git ni en los docs.
+- Se corre a mano la primera vez y después **cada noche** con el cron del servidor (P26). Así un revisor no hereda lo que hizo otro.
+- **Candados dentro de la empresa de revisión.** Con las cuentas compartidas, un revisor podría dejar fuera al siguiente. Se bloquean con 403 `CUENTA_REVISION` («Esta es una cuenta de demostración: esta opción está desactivada.»):
+  - Cambiar contraseña o correo.
+  - Activar dos pasos.
+  - Dar de baja personas.
+  - Suspender la empresa.
+
+  **Cambiar el PIN sí se permite**, porque es parte de lo que el revisor prueba; el reinicio nocturno lo restaura.
+- La app no cambia: muestra el texto del servidor como respaldo (`mensajeDe`).
+
+### C10 · Kiosco de revisión
+- Variable de entorno `KIOSCO_REVISION_CODIGO` (8 caracteres, mismo alfabeto que los códigos normales), válida **solo** para `EMPRESA_REVISION_ID`.
+- En `POST /kiosco/activar`, si el código normalizado coincide (comparación de tiempo constante), **no se consume**: se crea un `Dispositivo` nuevo, ya `activo`, «Kiosco revisión N», en la primera sucursal de la empresa. La respuesta es igual a la de una activación normal (llave y QR).
+- Sigue el límite de intentos actual (40 por minuto). Bitácora `activar_kiosco` con `despues: { revision: true }`.
+- El reinicio nocturno de C7 revoca esos dispositivos.
+- Sin la variable, `/activar` funciona igual que hoy. Si se descarta C10, se manda un video del kiosco en las notas de revisión.
+
+### C11 · Texto de `PRUEBA_TERMINADA` para la app (opcional)
+- Si la petición viene de la app (agente `AvantCodeControl/` o `cliente: "app"`, igual que en C1), el `error` queda así: «La prueba gratis de AvantCode Control terminó. Para seguir usándolo, habla con quien administra tu empresa.» El `codigo` no cambia y la web tampoco.
+- Lugares: `middleware/auth.js`, `routes/auth.js`, `routes/kiosco.js` y cualquier otro que responda con `PRUEBA_TERMINADA` (`routes/mi.js` y `routes/sistema.js` son de la web: se revisan, no se tocan).
+- Recomendación: hacerlo solo si la revisión de Apple lo pide. La app ya mostrará su propio texto (A4 de SP-06).
+
+## Propuesta SP-06B · C12 (aprobada por el usuario el 2026-12-16)
+Se programa junto con el despliegue del backend (PR avantcode-control#1); después, la barra de horas esperadas en Registros. Fuentes revisadas: `routes/jornada.js` (`/mis-registros`, `rango()`, `armarReporte`) y `utils/jornada.js` (`minutosTurno`, `turnoAplicaEn`, `obligatoriosEntre`).
+
+### C12 · Horas esperadas del periodo en `GET /api/jornada/mis-registros`
+- **Para qué:** el resumen de Registros en la app mostraría «horas trabajadas contra esperadas» con una barra de progreso (guía de UI revisada con el usuario). La app no puede calcular las esperadas con confianza: dependen del turno asignado en cada fecha (`AsignacionTurno`), de los días en que aplica y de los descansos obligatorios, y la app solo conoce el turno de hoy.
+- **Cambio (solo agrega un campo, compatible):** la respuesta suma
+  ```json
+  "periodo": { "minutos_trabajados": 1083, "minutos_programados": 4320, "dias_programados": 8 }
+  ```
+  - `minutos_programados`: suma de `minutosTurno(turno)` de cada fecha del rango (sin pasar de hoy) en la que la persona tiene turno vigente y `turnoAplicaEn(turno, día)`, quitando los días de `obligatoriosEntre(desde, hasta)`. Es el mismo criterio que `armarReporte` usa para el reporte del admin.
+  - `dias_programados`: cuántas de esas fechas cuentan.
+  - `minutos_trabajados`: la suma de `resumen.minutosTrabajados` de las jornadas del rango (la app ya la calcula; se incluye para que la cifra y la barra salgan de la misma fuente).
+  - Sin turno asignado en todo el rango: `minutos_programados: null` (la app muestra solo las trabajadas).
+- **Sin cambios:** parámetros, `rango()` (hasta 62 días), permisos y la web. Sin columnas nuevas ni migración.
+- **App:** si llega `periodo.minutos_programados`, la tarjeta de resumen muestra «18 h 3 min de 72 h» y la barra; si no llega (backend viejo) o es `null`, queda como hoy.

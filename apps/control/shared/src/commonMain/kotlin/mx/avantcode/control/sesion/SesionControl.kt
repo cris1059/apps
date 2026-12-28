@@ -59,9 +59,9 @@ class SesionControl internal constructor(
             is Resultado.Fallo -> when (val e = r.error) {
                 // Si la renovación no se pudo hacer (falla del servidor), el token de renovación sigue: se abre con lo guardado.
                 is AppError.NoAutorizado if renovacion?.puedeRenovar == true && perfilGuardado() != null -> aplicar(perfilGuardado()!!)
-                is AppError.NoAutorizado -> cerrar(aviso = e.mensaje)
+                is AppError.NoAutorizado -> cerrar(aviso = textoDelServidor(e.codigo, e.mensaje))
                 // 403: empresa suspendida, prueba terminada… La sesión ya no sirve.
-                is AppError.Servidor if e.estado == 403 -> cerrar(aviso = e.mensaje)
+                is AppError.Servidor if e.estado == 403 -> cerrar(aviso = textoDelServidor(e.codigo, e.mensaje))
                 // Sin red o falla del servidor (5xx): se abre con lo guardado y se reintenta después.
                 else -> perfilGuardado()?.let { aplicar(it) } ?: irA(EstadoControl.SinSesion())
             }
@@ -100,6 +100,12 @@ class SesionControl internal constructor(
 
     fun cancelarDesafio() = irA(EstadoControl.SinSesion())
 
+    /** Tras activar o desactivar los dos pasos desde Perfil: actualiza el perfil guardado (el servidor no manda uno nuevo). */
+    fun marcarDosPasos(activo: Boolean) {
+        val actual = estado.value as? EstadoControl.Activa ?: return
+        aplicar(actual.perfil.copy(usuario = actual.perfil.usuario.copy(dosPasosActivo = activo)))
+    }
+
     /**
      * «Cerrar sesión»: borra lo local de inmediato y, en segundo plano, avisa al servidor (`POST /auth/salir` con el
      * token de renovación y el de notificaciones). Si eso falla, no detiene a nadie.
@@ -130,7 +136,7 @@ class SesionControl internal constructor(
     fun manejarVencida(error: AppError) {
         if (error !is AppError.NoAutorizado || error.codigo !in CODIGOS_SESION_TERMINADA) return
         if (renovacion?.puedeRenovar == true && estado.value is EstadoControl.Activa) return
-        cerrar(error.mensaje)
+        cerrar(textoDelServidor(error.codigo, error.mensaje))
     }
 
     // ---------- internos ----------

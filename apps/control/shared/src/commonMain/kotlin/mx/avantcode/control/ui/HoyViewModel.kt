@@ -3,6 +3,7 @@ package mx.avantcode.control.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,13 @@ import mx.avantcode.control.jornada.Tono
 import mx.avantcode.control.jornada.claveDelQR
 import mx.avantcode.control.jornada.estadoJornada
 import mx.avantcode.control.jornada.horaEn
+import mx.avantcode.control.jornada.AjustesReloj
+import mx.avantcode.control.jornada.PreferenciaReloj
+import mx.avantcode.control.jornada.ProgresoJornada
+import mx.avantcode.control.jornada.progresoJornada
+import mx.avantcode.control.jornada.AvisoFueraDeZona
+import mx.avantcode.control.jornada.EstadoMiUbicacion
+import mx.avantcode.control.jornada.evaluarUbicacion
 import mx.avantcode.control.sesion.EstadoControl
 import mx.avantcode.control.sesion.SesionControl
 import mx.avantcode.control.sesion.mensajeDe
@@ -82,7 +90,21 @@ data class HoyUi(
     val cargadoEnMs: Long = 0,
     /** Marcajes hechos sin red que esperan en el teléfono (los de esta persona, en orden). */
     val pendientes: List<MarcajePendiente> = emptyList(),
+    /**
+     * Cuántos marcajes confirmó el servidor desde que se abrió la pantalla (los guardados sin conexión no cuentan).
+     * La plataforma anima el destello (A3) cuando sube. Es la misma señal que dispara la háptica de éxito.
+     */
+    val marcajesConfirmados: Int = 0,
+    /** Mi ubicación del momento (C1): se lee solo con Hoy a la vista. No se envía ni se guarda. */
+    val miUbicacion: LecturaUbicacion? = null,
+    /** Hora del teléfono (ms) de [miUbicacion]. */
+    val miUbicacionMs: Long = 0,
+    /** Se pidió marcar estando fuera de zona: la pantalla pregunta antes (C1). */
+    val confirmarFuera: AvisoFueraDeZona? = null,
 ) {
+    /** «Mi ubicación» (C1): mapa, insignia de precisión y si está dentro de su zona. */
+    val ubicacion: EstadoMiUbicacion? get() = datos?.let { evaluarUbicacion(miUbicacion, it) }
+
     val cargando: Boolean get() = datos == null && errorCarga == null
 
     /** Por qué la persona no ve botones de marcaje cuando [Hoy.registraJornada] es falso. */
@@ -154,6 +176,10 @@ data class HoyUi(
         val base = (d.resumen?.minutosTrabajados ?: 0) * 60L
         return if (corriendo()) base + (ahoraMs - cargadoEnMs).coerceAtLeast(0) / 1000 else base
     }
+
+    /** Barra de jornada del reloj (D8): null si no tiene turno, hoy no le toca o no registra jornada. */
+    fun progreso(ahoraMs: Long): ProgresoJornada? =
+        datos?.let { progresoJornada(it.turno, it.registraJornada, segundosTrabajados(ahoraMs)) }
 }
 
 /** Lo que permite el servidor después de [tipo] (`SIGUIENTES` de `utils/jornada.js`); tras la salida, nada por hoy. */
@@ -178,8 +204,12 @@ class HoyViewModel internal constructor(
     private val buzon: BuzonEnlaces,
     private val ahoraMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val cola: ColaMarcajes = ColaMarcajes(api, AlmacenEnMemoria()),
+    ajustesReloj: AjustesReloj = AjustesReloj(),
     private val nuevoId: () -> String = { Uuid.random().toString() },
 ) : ViewModel() {
+    /** Estilo del reloj y barra de jornada que eligió la persona en Perfil (D8); cambia al instante. */
+    val reloj: StateFlow<PreferenciaReloj> = ajustesReloj.estado
+
     private val _ui = MutableStateFlow(
         HoyUi(esDueno = (sesion.estado.value as? EstadoControl.Activa)?.perfil?.usuario?.rol == "dueno"),
     )
@@ -271,7 +301,79 @@ class HoyViewModel internal constructor(
         }
     }
 
-    fun marcar(tipo: TipoMarcaje) = marcarCon(tipo, _ui.value.qr)
+    /**
+     * Marca con el GPS (o con el QR leído). Si la ubicación del momento dice que está fuera de su zona,
+     * primero deja [HoyUi.confirmarFuera] para que la pantalla pregunte (C1); con el QR no se pregunta,
+     * porque el kiosco ya dice dónde está.
+     */
+    fun marcar(tipo: TipoMarcaje) {
+        val s = _ui.value
+        if (s.marcando != null) return
+        val u = s.ubicacion
+        val geocerca = u?.geocerca
+        val distancia = u?.distancia
+        if (s.qr == null && u != null && u.fueraDeZona && geocerca != null && distancia != null) {
+            val nombre = geocerca.nombre ?: s.datos?.lugar?.nombre.orEmpty()
+            _ui.update { it.copy(confirmarFuera = AvisoFueraDeZona(tipo, distancia, nombre, geocerca.radioMetros)) }
+            return
+        }
+        marcarCon(tipo, s.qr)
+    }
+
+    /** «Marcar de todos modos»: marca aunque esté fuera de zona (el servidor lo guarda como fuera de zona). */
+    fun confirmarMarcarFuera() {
+        val a = _ui.value.confirmarFuera ?: return
+        _ui.update { it.copy(confirmarFuera = null) }
+        marcarCon(a.tipo, _ui.value.qr)
+    }
+
+    fun cancelarMarcarFuera() = _ui.update { it.copy(confirmarFuera = null) }
+
+    private var seguimiento: Job? = null
+
+    /** Cuántas pantallas siguen la ubicación: la composición puede tener dos a la vez un instante. */
+    private var siguiendo = 0
+
+    /**
+     * Empieza a leer mi ubicación para el mapa de Hoy (C1), cada [CADA_MS] mientras la pantalla esté a la vista
+     * (la plataforma la llama al reanudarse y la detiene con [dejarDeSeguirUbicacion] al pausarse).
+     * Antes de cargar el día o de aceptar el aviso de ubicación no lee nada; el permiso no se pide aquí: sin él,
+     * [ProveedorUbicacion] responde `SIN_PERMISO` y se vuelve a revisar en la siguiente vuelta (se concede al marcar).
+     * Igual que la web, una lectura peor no reemplaza a una buena reciente (menos de 30 s).
+     * Cada llamada se empareja con un [dejarDeSeguirUbicacion]; se detiene cuando ya nadie la sigue.
+     */
+    fun seguirUbicacion() {
+        siguiendo++
+        if (seguimiento?.isActive == true) return
+        seguimiento = viewModelScope.launch {
+            while (true) {
+                val s = _ui.value
+                if (s.datos?.aceptoUbicacion != true || s.marcando != null) {
+                    delay(ESPERA_MS)
+                    continue
+                }
+                val r = ubicacion.actual(OpcionesUbicacion.NORMAL)
+                if (r is ResultadoUbicacion.Lista) guardarMiUbicacion(r.lectura)
+                delay(CADA_MS)
+            }
+        }
+    }
+
+    fun dejarDeSeguirUbicacion() {
+        siguiendo = (siguiendo - 1).coerceAtLeast(0)
+        if (siguiendo > 0) return
+        seguimiento?.cancel()
+        seguimiento = null
+    }
+
+    private fun guardarMiUbicacion(l: LecturaUbicacion) {
+        val ahora = ahoraMs()
+        _ui.update { s ->
+            val actual = s.miUbicacion
+            val mejorOIgual = actual == null || (l.precision ?: Double.MAX_VALUE) <= (actual.precision ?: Double.MAX_VALUE) * 1.5
+            if (mejorOIgual || ahora - s.miUbicacionMs > 30_000) s.copy(miUbicacion = l, miUbicacionMs = ahora) else s
+        }
+    }
 
     /** Texto leído por la cámara. Si solo hay una opción (o es la entrada) marca de una vez; si no, la persona elige. */
     fun alLeerQR(texto: String?) {
@@ -295,7 +397,7 @@ class HoyViewModel internal constructor(
     /** Antes de aceptar el aviso de ubicación nada marca: la pantalla ya lo muestra y aquí se explica por qué. */
     private fun avisoAceptado(): Boolean {
         if (_ui.value.datos?.aceptoUbicacion != false) return true
-        _ui.update { it.conAviso(TextoConTono(HOY_ACEPTA_AVISO_PRIMERO, Tono.INFO)) }
+        _ui.update { it.conAviso(TextoConTono(HOY_ACEPTA_AVISO_PRIMERO, Tono.NEUTRO)) }
         return false
     }
 
@@ -315,8 +417,8 @@ class HoyViewModel internal constructor(
         when {
             TipoMarcaje.ENTRADA in s -> marcarCon(TipoMarcaje.ENTRADA, clave)
             s.size == 1 -> marcarCon(s.single(), clave)
-            s.isEmpty() -> _ui.update { it.conAviso(TextoConTono("Por hoy no tienes nada que registrar.", Tono.INFO)).copy(qr = null) }
-            else -> _ui.update { it.conAviso(TextoConTono("Código del kiosco leído: elige qué registrar.", Tono.INFO)) }
+            s.isEmpty() -> _ui.update { it.conAviso(TextoConTono("Por hoy no tienes nada que registrar.", Tono.NEUTRO)).copy(qr = null) }
+            else -> _ui.update { it.conAviso(TextoConTono("Código del kiosco leído: elige qué registrar.", Tono.NEUTRO)) }
         }
     }
 
@@ -331,7 +433,8 @@ class HoyViewModel internal constructor(
                     return@launch
                 }
             }
-            _ui.update { it.copy(paso = PasoMarcaje.GUARDANDO) }
+            // La lectura del marcaje también actualiza el mapa de Hoy.
+            _ui.update { it.copy(paso = PasoMarcaje.GUARDANDO, miUbicacion = lectura, miUbicacionMs = ahoraMs()) }
             val idCliente = nuevoId()
             val hora = Instant.fromEpochMilliseconds(ahoraMs())
             // Con marcajes en la cola, primero van ellos (el servidor los acepta solo en orden).
@@ -361,6 +464,7 @@ class HoyViewModel internal constructor(
                         s.copy(
                             qr = if (codigo != null) null else s.qr,
                             datos = s.datos?.copy(siguientes = r.valor.siguientes),
+                            marcajesConfirmados = s.marcajesConfirmados + 1,
                         )
                     }
                     terminar(TextoConTono(r.valor.mensaje, tono))
@@ -417,6 +521,12 @@ class HoyViewModel internal constructor(
         _ui.update { it.conAviso(aviso).copy(marcando = null, paso = null, permisoNegado = permisoNegado) }
 
     private companion object {
+        /** Cada cuánto se relee mi ubicación para el mapa de Hoy. */
+        const val CADA_MS = 20_000L
+
+        /** Mientras carga el día o falta aceptar el aviso, se revisa seguido para leer en cuanto se pueda. */
+        const val ESPERA_MS = 1_000L
+
         /** Con estos códigos lo que muestra la pantalla ya no es cierto: se recarga el día. */
         val RECARGAN = setOf("ORDEN", "JORNADA_TERMINADA", "AVISO_UBICACION", "SIN_REGISTRO", "SOLO_KIOSCO", "SOLO_APP")
     }
