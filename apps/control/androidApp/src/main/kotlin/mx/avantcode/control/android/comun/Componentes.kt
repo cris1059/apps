@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -88,8 +90,7 @@ import mx.avantcode.control.android.R
 import mx.avantcode.control.sesion.PANEL_ETIQUETA
 import mx.avantcode.control.sesion.PANEL_FRASE
 import mx.avantcode.control.sesion.PANEL_FRASE_TENUE
-import mx.avantcode.control.sesion.MOSTRAR_CONTRASENA
-import mx.avantcode.control.sesion.OCULTAR_CONTRASENA
+import mx.avantcode.control.sesion.etiquetaOjo
 import mx.avantcode.core.designsystem.AlturasAC
 import mx.avantcode.core.designsystem.ColoresAC
 import mx.avantcode.core.designsystem.EspaciadoAC
@@ -183,12 +184,16 @@ fun PantallaFormulario(titulo: String, subtitulo: String?, panel: Boolean = fals
     }
 }
 
+/** Lo que oye TalkBack por cada carácter de un secreto oculto. */
+private const val PUNTO_OCULTO = "•"
+
 /**
  * Campo de una línea con la API de estado de Compose (`TextFieldState`).
  * El ViewModel sigue siendo la fuente de verdad: lo que escribe la persona sube con [alCambiar],
  * y si el ViewModel cambia [valor] (p. ej. lo limpia tras un error) el campo se actualiza.
  * [tipoContenido] le dice al autocompletado qué es (correo, contraseña, código) para que el gestor de contraseñas lo rellene.
- * Un campo [secreto] lleva el botón del ojo para mostrar u ocultar lo escrito.
+ * Un campo [secreto] lleva el botón del ojo para mostrar u ocultar lo escrito. Mientras está oculto, TalkBack
+ * recibe puntos: Compose solo tapa lo que dibuja y le manda el texto real, que se leería en voz alta.
  */
 @Composable
 fun Campo(
@@ -259,12 +264,13 @@ fun Campo(
                 BotonIconoAC(alPulsar = { visible = !visible }) {
                     Icon(
                         painterResource(if (visible) R.drawable.ic_ojo_tachado else R.drawable.ic_ojo),
-                        contentDescription = if (visible) OCULTAR_CONTRASENA else MOSTRAR_CONTRASENA,
+                        contentDescription = etiquetaOjo(visible, esPin = teclado == KeyboardType.NumberPassword),
                     )
                 }
             },
             shape = forma,
-            modifier = modificador,
+            // Un punto por carácter, para que la posición del cursor siga coincidiendo. El autocompletado no usa este texto.
+            modifier = if (visible) modificador else modificador.semantics { editableText = AnnotatedString(PUNTO_OCULTO.repeat(estado.text.length)) },
         )
     } else {
         OutlinedTextField(

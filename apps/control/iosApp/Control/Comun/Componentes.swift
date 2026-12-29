@@ -160,7 +160,7 @@ struct Campo: View {
                             .contentShape(Rectangle())
                     }
                     .foregroundStyle(Color.acTexto3)
-                    .accessibilityLabel(visible ? TextosSesionKt.OCULTAR_CONTRASENA : TextosSesionKt.MOSTRAR_CONTRASENA)
+                    .accessibilityLabel(TextosSesionKt.etiquetaOjo(visible: visible, esPin: teclado == .numberPad))
                 }
             }
             .padding(.leading, Espacio.l)
