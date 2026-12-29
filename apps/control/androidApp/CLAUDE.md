@@ -10,6 +10,7 @@
 - Los ViewModels son los compartidos de `apps/control/shared`. Se observan con `collectAsStateWithLifecycle`.
 - Los campos de texto usan la API nueva (`TextFieldState`, `OutlinedSecureTextField`). El patrón `value`/`onValueChange` está obsoleto en Compose 1.13.
 - Los errores se anuncian a TalkBack con `liveRegion`.
+- Un secreto va siempre con `Campo(secreto = true)`, no con `OutlinedSecureTextField` directo: Compose solo tapa lo que dibuja y TalkBack leería el texto real. `Campo` le manda puntos mientras está oculto.
 - Una hoja con formulario lleva los botones fijos abajo con `imePadding`, fuera del scroll, y el error junto a ellos.
 
 ## Trampas

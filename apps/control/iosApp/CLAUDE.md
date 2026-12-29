@@ -36,3 +36,4 @@
 ## Pruebas de interfaz (`ControlUITests/`)
 - `FlujoJornadaUITests`, `FlujoRegistrosUITests` y `FlujoSeguridadUITests` corren contra `control-falso.js`.
 - `FlujoEmpresaDemoUITests` (incluye `testModoKiosco`) corre contra el backend real. El comando está en `scripts/pruebas-locales/README.md`.
+- Escribe con `enfocarYEscribir` y descarta el aviso de contraseña con `descartarGuardarContrasena` (`Ayudas.swift`). Compila antes con `build-for-testing` y corre con `test-without-building`: compilar y probar a la vez vuelve lento el simulador y se pierden toques.

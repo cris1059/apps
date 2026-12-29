@@ -40,6 +40,8 @@ xcodebuild -project apps/control/iosApp/Control.xcodeproj -scheme "Control Local
 
 `testModoKiosco` activa el kiosco con ese código, marca con 105 + PIN 2580 (Administrador Demo; la siembra fija los PIN: 101 → 1357, 104 → 2468, 105 → 2580) y sale del modo kiosco. Cada código sirve una sola vez.
 
+`testEmpleadoConCorreccionAprobada` y `testMarcajesRechazados` necesitan una siembra de menos de 14 días: Registros solo muestra ese periodo. Con una más vieja fallan aunque la app esté bien; hay que `borrar` y `sembrar` de nuevo (borra la base local).
+
 ## Probar el modo kiosco a mano
 1. `node scripts/pruebas-locales/nuevo-kiosco.js` → código de 8 caracteres.
 2. En la app **Local**, sin sesión: «Usar este equipo como kiosco» → escribir el código → Activar.

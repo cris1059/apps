@@ -1,13 +1,13 @@
 # Estado del proyecto
 
-**Actualizado:** 2026-12-16 · **Sprint actual:** 6 · **Subplan activo:** [SP-06](subplanes/SP-06-control-beta.md) (Control: beta y publicación)
+**Actualizado:** 2026-12-29 · **Sprint actual:** 6 · **Subplan activo:** [SP-06](subplanes/SP-06-control-beta.md) (Control: beta y publicación)
 Única fuente de estado y pendientes. Lo ya hecho está en [BITACORA.md](BITACORA.md).
 
 ## Subplanes
 | ID | Objetivo | Estado |
 |---|---|---|
 | [SP-00](subplanes/SP-00-entorno.md) | Entorno de la Mac y cuentas | 🟡 Mac ✅ · cuentas ⏳ (P3–P5) |
-| [SP-01](subplanes/SP-01-esqueleto.md) | Monorepo, `core:*`, apps «hola», CI | 🟡 Android e iOS ✅ · CI escrito sin correr (P3) |
+| [SP-01](subplanes/SP-01-esqueleto.md) | Monorepo, `core:*`, apps «hola», CI | 🟡 Android e iOS ✅ · CI ✅ (corre en `nativa` y en los PR) |
 | [SP-02](subplanes/SP-02-control-auth.md) | Control · Autenticación | ✅ Face ID solo falta en un iPhone real (P9) |
 | [SP-03](subplanes/SP-03-control-hoy.md) | Control · Hoy y marcaje (GPS / QR) | ✅ App · B2–B3 programados (rama local); B1 espera P4 |
 | [SP-04](subplanes/SP-04-control-registros-avisos.md) | Control · Registros, correcciones, avisos, perfil | ✅ App · C1–C4 programados (rama local) |
@@ -24,8 +24,8 @@
 ## Indicadores
 | Área | Estado |
 |---|---|
-| Pruebas del compartido | ✅ 244 de Control + 9 de `core` en verde (`testAndroidHostTest`, 2026-12-16) |
-| Pruebas de interfaz iOS | ✅ Jornada, Registros (2), Seguridad (2), Empresa Demo (4, con kiosco y rechazados; 4/4 el 2026-12-16) |
+| Pruebas del compartido | ✅ 245 de Control + 9 de `core` en verde (`testAndroidHostTest`, 2026-12-27; `iosSimulatorArm64Test`, 2026-12-29) |
+| Pruebas de interfaz iOS | ✅ Jornada, Registros (2), Seguridad (2), Empresa Demo (4, con kiosco y rechazados; 4/4 el 2026-12-29) |
 | Entorno | ✅ macOS 27.2.1 · Xcode 27.2 · simulador iOS 27.2 · Android Studio 2026.2 · SDK 37 · XcodeGen 2.49 |
 | Repo git | Rama `nativa` en [cris1059/apps](https://github.com/cris1059/apps) (público). `main` es la versión Capacitor archivada y no se toca |
 
@@ -48,7 +48,7 @@ Responsable **U** = usuario (decisión, cuenta o aprobación) · **C** = Claude.
 | C1–C4, C6, C8, C9, B2, B3, T1 | ✅ Programados y probados; en el PR [avantcode-control#1](https://github.com/cris1059/avantcode-control/pull/1) (abierto, sin conflictos). **Respaldar la base de producción antes de desplegar:** las migraciones corren solas al arrancar (`server.js`). Detalle: [documento](https://claude.ai/artifact/68eJ4GGtfdT6XVruAMQY3v) | U (fusionar y desplegar) | **Bloquea la beta:** la app fusionada ya usa `/auth/renovar`, `id_cliente` y `/app-config` |
 | C7, C10, C11 | Propuestos 2026-12-14 (empresa de revisión, kiosco de revisión, texto de prueba vencida) en [control.md](../backend-changes/control.md) | U (aprobar) | Publicación. Para la beta basta una empresa de revisión creada a mano en el panel |
 | P15 | Decidir si el panel muestra una alerta de «marcajes por revisar» en Inicio | U | Que nadie olvide revisar los marcajes sin conexión |
-| P16 | Una jornada abierta varios días junta marcajes de días distintos (con datos de prueba, 127 h). Decidir si el backend cierra o separa la jornada por día | U (backend) | Horas correctas cuando alguien olvida marcar la salida |
+| P16 | Jornadas sin salida: juntan marcajes de días distintos y pueden impedir la entrada del día siguiente. Propuesta escrita como **C13** en [control.md](../backend-changes/control.md); falta aprobarla y confirmar el margen de 6 h | U (aprobar) | Horas correctas cuando alguien olvida marcar la salida |
 | C5 | Envío de push (FCM / APNs) | U (P10) | Push real |
 | P14 | Probar en un iPhone real el lector QR con la cámara negada (mensaje + «Abrir ajustes»); el simulador no tiene cámara. Se suma a P9 | U | Cierre del punto i10 de la auditoría |
 | ~~P27~~ | ~~«Distancia a tu zona» para el admin~~ ✅ 2026-12-16: desde Equipo dice «Distancia a la zona» | — | — |
@@ -69,7 +69,7 @@ Beta = TestFlight externo + Play prueba interna con la empresa piloto. Lo que **
 | P18 | Empresa piloto: cuál, personas, equipos, coordinador | U | **Sí** |
 | P19 | Reporte de fallas (Sentry, Crashlytics o ninguno) | U | No, pero conviene |
 | P20 | iPad en la versión 1 | U | No |
-| P21 | Nombre en tienda y bajo el ícono, categoría | U | **Sí** |
+| P21 | ✅ Nombre 2026-12-27: «AvantCode Control» en tienda y «Control» bajo el ícono (el completo se corta). Falta confirmar la categoría (recomendada: Negocios) | U | Solo la categoría |
 | P22 | Aviso de privacidad que nombre la app | U | **Sí** |
 | P23 | «Pedir la baja de mi cuenta» en Perfil | U | No |
 | P24 | Versión `1.0.0` desde la beta (aplicada en el bloque A como recomendación; se cambia en un solo lugar) | U | **Sí** |
@@ -79,15 +79,15 @@ Beta = TestFlight externo + Play prueba interna con la empresa piloto. Lo que **
 ## Siguiente paso
 **Enfoque acordado (2026-12-15): primero todo lo que es código de nuestro lado.** Lo externo (cuentas de Apple y Google, publicación, despliegue, piloto) sigue pendiente y lo lleva el usuario por fuera; se atiende al final.
 
-**Ahora:** [SP-06B](subplanes/SP-06B-control-diseno-ux.md) cerrado (2026-12-16), sin commit. Sigue: subir los cambios (`/subir-cambios`, lo pide el usuario) y retomar C7/C10/C11, P16 y P21.
+**Ahora:** SP-06B ya está en `nativa` (PR #6, 2026-12-27). La corrección de TalkBack y el nombre bajo el ícono están en la rama `sp-06/talkback-secretos`, con PR abierto hacia `nativa`. Sigue: fusionarlo (usuario) y aprobar C7, C10, C11 y C13.
 
 **Código de nuestro lado (lo hace Claude):**
 - [x] Versión, firma de Android, `PrivacyInfo.xcprivacy`, release local en iOS, prueba de R8, textos sin invitación a contratar, enlaces legales, CI de release, borrador de ficha y notas.
 - [x] Ubicación aproximada: revisado en el código. Las dos plataformas aceptan la primera lectura (unos 2 km) y el servidor la guarda como aproximada, sin validar la geocerca. Opcional: avisar en Hoy que la ubicación es aproximada.
 - [x] La siembra (`sembrar-empresa.js`) crea el historial de empleado1 relativo a hoy: rechazados, «en revisión» y correcciones aprobadas. `testMarcajesRechazados` ya no depende de datos del 12 de diciembre. La siembra también fija los PIN del kiosco. Comprobado con una base nueva: `FlujoEmpresaDemoUITests` 4/4.
-- [ ] Revisar con TalkBack los campos de contraseña y PIN en Android (el árbol de accesibilidad mostraba el texto).
-- [ ] Nombre bajo el ícono igual en las dos plataformas (espera P21).
-- [ ] Programar C7, C10 y C11 en la rama del backend (esperan aprobación) y P16 (espera decisión).
+- [x] TalkBack leía en voz alta la contraseña y el PIN ocultos: corregido y comprobado el 2026-12-27 (BITACORA).
+- [x] Nombre bajo el ícono igual en las dos plataformas: «Control» (2026-12-27).
+- [ ] Programar C7, C10, C11 y C13 en la rama del backend (esperan aprobación).
 - [ ] Capturas de tienda con Empresa Demo y ensayo de revisión (A7) con el backend local.
 
 **Externo (lo lleva el usuario; sigue pendiente):** respaldar la base y desplegar el backend (PR #1); P4/P5 y P10; P17–P20, P22–P26; App Store Connect, Play Console y TestFlight; empresa piloto.

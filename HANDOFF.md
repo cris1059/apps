@@ -1,17 +1,20 @@
-# HANDOFF · 2026-12-16
+# HANDOFF · 2026-12-29
 
 Dónde se quedó la última sesión. Lo reescribe `/cerrar-tarea`. Estado y pendientes: `docs/ESTADO.md`. Reglas: `CLAUDE.md`.
 
-**Subplan:** [SP-06B](docs/subplanes/SP-06B-control-diseno-ux.md) ✅ cerrado hoy. Todo sigue sin commit en `sp-05/app-nativa` (unos 130 archivos: pasos 1 a 7 y el cierre).
+**Subplan:** [SP-06](docs/subplanes/SP-06-control-beta.md), bloque A.
 
-**Última sesión:** decisiones del usuario aplicadas: P27 («Distancia a la zona» desde Equipo), P28 (sin «En su zona» en correcciones sin ubicación), D5 («Compartir el periodo» como texto) y lima en todos los diálogos de Android, con el selector de hora en los colores de la marca. C12 aprobado para programarse con el despliegue. Última corrida de pruebas: 244 compartidas en verde, `assembleLocalDebug` OK, `FlujoEmpresaDemoUITests` 4/4. El cierre final solo actualizó docs (sin volver a correr pruebas).
+**Última sesión:** TalkBack ya no lee la contraseña ni el PIN ocultos; el ojo dice «Mostrar PIN» donde toca; «Control» bajo el ícono en las dos plataformas; P16 escrito como propuesta C13. El 2026-12-29 se corrieron las pruebas de iOS que faltaban (compartidas y `FlujoEmpresaDemoUITests`), en verde. Detalle en `docs/BITACORA.md`.
 
 **Siguiente acción:**
-1. Si el usuario lo pide, commit con `/subir-cambios`.
-2. Retomar C7/C10/C11 (esperan aprobación), P16 (decisión) y P21 (nombre en tienda).
+1. Revisar el CI del PR de esta rama; el merge lo hace el usuario.
+2. Con su aprobación, programar C7, C10 y C13 en la rama del backend. C11 es opcional: se recomienda dejarlo para después.
+3. Capturas de tienda con Empresa Demo.
 
-**Pendiente de prueba manual (usuario):** TalkBack en contraseña y PIN (Android); vibración (E1) en un iPhone real; esqueletos con red lenta; diálogo de salir del kiosco en lima (Android).
+**Espera del usuario:** aprobar C7, C10, C11 y C13 (y el margen de 6 h); categoría de la tienda.
 
-**Entorno:** backend real en :5200 (Docker), panel :1063. Simulador y emulador apagados. Una plataforma a la vez (8 GB). En el emulador, el admin aceptó el aviso de ubicación.
+**Pendiente de prueba manual (usuario):** gestor de contraseñas en un Android real (que guarde la contraseña y no puntos); vibración (E1) en un iPhone real; esqueletos con red lenta; diálogo de salir del kiosco en lima (Android); teclado del kiosco con TalkBack.
 
-**Git:** PR abiertos: app [#5](https://github.com/cris1059/apps/pull/5) y backend [cris1059/avantcode-control#1](https://github.com/cris1059/avantcode-control/pull/1).
+**Entorno:** backend real, emulador y simulador apagados. Una plataforma a la vez (8 GB).
+
+**Git:** rama `sp-06/talkback-secretos` (desde `nativa`, con el PR #6 fusionado), con PR abierto hacia `nativa`. También abierto: backend [cris1059/avantcode-control#1](https://github.com/cris1059/avantcode-control/pull/1).

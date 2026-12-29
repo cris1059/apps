@@ -1,7 +1,7 @@
 # Cambios de backend · AvantCode Control
 
 Repo: `web/avantcode-control/backend` · Base: `control.avantcode.mx/api`
-Estado: C1–C4, C6, B2, B3 y T1 **aprobados** por el usuario el 2026-12-11 (se programan en una rama local del repo web, sin push). C5 espera Firebase (P10); B1 espera el Team ID (P4) y la huella de Play; C7 se ve en SP-06. C7 (precisado), C10 y C11 están propuestos y **esperan aprobación** (2026-12-14, sección «Propuesta SP-06»).
+Estado: C1–C4, C6, B2, B3 y T1 **aprobados** por el usuario el 2026-12-11 (se programan en una rama local del repo web, sin push). C5 espera Firebase (P10); B1 espera el Team ID (P4) y la huella de Play; C7 se ve en SP-06. C7 (precisado), C10 y C11 están propuestos y **esperan aprobación** (2026-12-14, sección «Propuesta SP-06»). C13 (P16) está propuesto y **espera aprobación** (2026-12-27).
 Decisión P7 (2026-12-11): el marcaje sin conexión se acepta y queda «en revisión».
 C8 y C9 aprobados el 2026-12-12. También confirmado: en un marcaje sin conexión cuenta la hora del teléfono y la de llegada se guarda en `recibido`.
 
@@ -22,6 +22,7 @@ C8 y C9 aprobados el 2026-12-12. También confirmado: en un marcaje sin conexió
 | C7 | (Precisado en SP-06, **por aprobar**) Empresa de revisión en producción, estable y que se reinicia sola: sin `prueba_vence`, sin dos pasos, app y kiosco permitidos, datos ficticios. `ABIERTO` no se toca (la API no lo revisa). Detalle abajo | Apple/Google necesitan entrar sin ayuda | 6 |
 | C10 | (**Por aprobar**) Código de kiosco reutilizable solo para la empresa de revisión. Detalle abajo | El revisor no puede activar el kiosco: hoy el código es de un uso y vence en 24 h | 6 |
 | C11 | (Opcional, **por aprobar**) Texto de `PRUEBA_TERMINADA` sin invitación a contratar cuando la petición viene de la app | Apple 3.1.1. La app ya pone su propio texto: esto es solo respaldo | 6 |
+| C13 | (P16, **por aprobar**) Una jornada sin salida no junta marcajes de días distintos ni impide marcar la entrada del día siguiente. Detalle abajo | Horas correctas cuando alguien olvida la salida o se le rechaza la entrada | 6 |
 
 Notas:
 - El modo kiosco nativo usa los endpoints existentes (`/kiosco/activar`, `/kiosco/estado`, `/kiosco/identificar`, `/kiosco/marcar`); no requiere cambios.
@@ -122,3 +123,40 @@ Se programa junto con el despliegue del backend (PR avantcode-control#1); despu�
   - Sin turno asignado en todo el rango: `minutos_programados: null` (la app muestra solo las trabajadas).
 - **Sin cambios:** parámetros, `rango()` (hasta 62 días), permisos y la web. Sin columnas nuevas ni migración.
 - **App:** si llega `periodo.minutos_programados`, la tarjeta de resumen muestra «18 h 3 min de 72 h» y la barra; si no llega (backend viejo) o es `null`, queda como hoy.
+
+## Propuesta P16 · C13 (por aprobar, 2026-12-27)
+Fuentes revisadas: `routes/jornada.js` (`VENTANA_ABIERTA`, `agruparJornadas`, `ultimoMarcaje`, `/hoy`, `/marcar`), `routes/kiosco.js` (`siguientesDe`), `utils/jornada.js` (`SIGUIENTES`, `resumirDia`) y `utils/avisos.js`. Leído en el código; falta reproducirlo con una prueba antes de cambiarlo.
+
+**Lo que ya hace bien:** 20 h después del último marcaje, una jornada sin salida deja de estar abierta, se marca «Sin salida» y no suma más horas.
+
+**Los dos huecos:**
+1. **Marcajes pegados a una jornada vieja (las 127 h).** `agruparJornadas` solo abre una jornada con una `entrada`. Si se rechaza la entrada de un día, sus demás marcajes se suman a la última jornada que quedó sin salida, aunque sea de días antes.
+2. **No se puede marcar la entrada del día siguiente.** Las 20 h se cuentan desde el **último marcaje**. Ejemplo: fin de descanso a las 15:00 y salida olvidada. A las 9:00 del día siguiente van 18 h, así que solo se ofrece «Inicio de descanso» o «Salida», y `entrada` responde 409 `ORDEN`. Si marca salida, queda una jornada de unas 24 h.
+
+### C13a · Separar por hueco
+En `agruparJornadas`, abrir también una jornada nueva si pasaron más de `VENTANA_ABIERTA` (20 h) desde el marcaje anterior. La vieja queda «Sin salida» en su último marcaje; la nueva queda en su propia fecha, sin entrada. Aplica a `/hoy`, `/mis-registros`, `/jornadas` y los reportes, porque todos usan esa función.
+
+No se separa por día de calendario: cortaría los turnos nocturnos a medianoche.
+
+### C13b · Permitir la entrada del día siguiente
+Una jornada sin salida deja de estar abierta en lo que ocurra **primero**:
+- 20 h después del último marcaje (como hoy), o
+- 6 h después del fin programado del turno con el que entró. Sin turno, 16 h después de la entrada.
+
+| Caso | Se cierra | Al día siguiente |
+|---|---|---|
+| Turno 09:00–18:00, olvida la salida | 00:00 | Puede marcar entrada |
+| Turno nocturno 22:00–06:00 | 12:00 | Puede marcar su salida hasta mediodía |
+| Sin turno, entró a las 09:00 | 01:00 | Puede marcar entrada |
+
+- El margen de 6 h deja lugar a horas extra. Quien trabaje más allá ya no podría marcar su salida y pediría una corrección. **El usuario decide si 6 h alcanza.** Iría en una variable de entorno, `JORNADA_MARGEN_HORAS`.
+- La regla vive en una sola función, que usan `ultimoMarcaje`, `agruparJornadas`, el kiosco y los avisos (hoy `utils/avisos.js` repite las 20 h).
+- Un marcaje sin conexión se evalúa a la hora en que se marcó, como hoy.
+
+### Lo que no cambia
+- No se inventa una hora de salida: queda «Sin salida» y la persona pide una corrección.
+- No se borra ni modifica ningún marcaje. Sin columnas nuevas ni migración: las jornadas se calculan al consultar, así que **los reportes de fechas pasadas también se corrigen** y sus totales pueden cambiar.
+- Mismos campos y códigos de error. La app no cambia.
+
+### Pruebas al programarlo
+Entrada rechazada con una jornada vieja sin salida; salida olvidada con y sin descanso; turno nocturno; sin turno; horas extra dentro y fuera del margen; kiosco; marcaje sin conexión.
