@@ -2,7 +2,7 @@
 
 Borrador listo para pegar en App Store Connect y Play Console (SP-06, A5). Los límites de caracteres van entre paréntesis. **Sin credenciales aquí:** la cuenta de revisión se escribe solo en las consolas.
 
-Pendiente de decisión: nombre bajo el ícono y categoría (P21), URL de privacidad que nombre la app (P22), iPad (P20).
+Pendiente de decisión: categoría (P21), URL de privacidad que nombre la app (P22), iPad (P20).
 
 ## Datos generales
 | Campo | Valor |

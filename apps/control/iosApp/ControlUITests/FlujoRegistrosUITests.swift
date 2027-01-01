@@ -14,13 +14,12 @@ final class FlujoRegistrosUITests: XCTestCase {
         }
         let c = app.textFields["Correo"]
         XCTAssertTrue(c.waitForExistence(timeout: 15))
-        c.tap()
-        c.typeText(correo)
+        enfocarYEscribir(c, correo)
         let s = app.secureTextFields["Contraseña"]
-        s.tap()
-        s.typeText("Secreta123")
+        enfocarYEscribir(s, "Secreta123")
         app.buttons["Entrar"].tap()
         XCTAssertTrue(app.tabBars.buttons["Registros"].waitForExistence(timeout: 15))
+        descartarGuardarContrasena(app)
     }
 
     func testRegistrosCorreccionYAvisos() {
@@ -41,6 +40,8 @@ final class FlujoRegistrosUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Corregir este registro"].waitForExistence(timeout: 5))
         app.buttons["Enviar"].tap()
         XCTAssertTrue(app.staticTexts["Explica en pocas palabras qué pasó."].waitForExistence(timeout: 5))
+        // El motivo queda debajo del botón fijo «Enviar»: hay que subirlo.
+        app.swipeUp()
         let motivo = app.textFields.firstMatch
         motivo.tap()
         motivo.typeText("Llegue antes pero no tenia senal")
@@ -73,24 +74,32 @@ final class FlujoRegistrosUITests: XCTestCase {
         XCTAssertTrue(descanso.waitForExistence(timeout: 5))
         let antes = descanso.value as? String
         descanso.switches.firstMatch.tap()
-        let cambio = NSPredicate(format: "value != %@", antes ?? "")
-        expectation(for: cambio, evaluatedWith: descanso)
-        waitForExpectations(timeout: 5)
+        // Un toque justo después de desplazar puede perderse: se repite una vez si el valor no cambió.
+        let cambio = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", antes ?? ""), object: descanso)
+        if XCTWaiter().wait(for: [cambio], timeout: 5) != .completed {
+            descanso.switches.firstMatch.tap()
+            let otro = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", antes ?? ""), object: descanso)
+            XCTAssertEqual(XCTWaiter().wait(for: [otro], timeout: 10), .completed)
+        }
         attach("5-preferencias")
 
         app.tabBars.buttons["Perfil"].tap()
         app.buttons["PIN del kiosco"].tap()
+        // El ojo dice qué muestra: los dos campos del PIN, «PIN»; el de la contraseña, «contraseña».
+        XCTAssertTrue(app.buttons["Mostrar PIN"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "Mostrar PIN").count, 2)
+        XCTAssertEqual(app.buttons.matching(identifier: "Mostrar contraseña").count, 1)
         let pin = app.secureTextFields["PIN nuevo"]
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
-        pin.tap(); pin.typeText("1111")
+        enfocarYEscribir(pin, "1111")
         let conf = app.secureTextFields["Confirma el PIN"]
-        conf.tap(); conf.typeText("1111")
+        enfocarYEscribir(conf, "1111")
         let c = app.secureTextFields["Tu contraseña"]
-        c.tap(); c.typeText("Secreta123")
+        enfocarYEscribir(c, "Secreta123")
         app.buttons["Guardar PIN"].tap()
         XCTAssertTrue(app.staticTexts["Elige un PIN menos obvio (no repetido ni seguido)."].waitForExistence(timeout: 5))
-        pin.tap(); pin.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "2580")
-        conf.tap(); conf.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "2580")
+        enfocarYEscribir(pin, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "2580")
+        enfocarYEscribir(conf, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "2580")
         app.buttons["Guardar PIN"].tap()
         let listo = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Listo.'")).firstMatch
         XCTAssertTrue(listo.waitForExistence(timeout: 10))

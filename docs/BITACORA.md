@@ -401,3 +401,35 @@
 - `:apps:control:androidApp:assembleLocalDebug` → OK.
 - Emulador (admin): selector de hora con lima en la hora y en a. m.; «¿Marcar fuera de tu zona?» con una ubicación a 10 km (`adb emu geo fix`) y «Cancelar» en lima al presionar; no se marcó nada (el admin sigue en descanso). El diálogo de salir del kiosco compila con el mismo componente, pero no se vio en pantalla (hace falta activar el modo kiosco).
 - El admin aceptó en el emulador el aviso «Antes de tu primer registro» para poder marcar.
+
+## 2026-12-27 · SP-06 TalkBack en contraseña y PIN, nombre bajo el ícono y propuesta C13
+**Hecho**
+- Android: `Campo` manda puntos a accesibilidad (`editableText`) mientras el secreto está oculto. Al tocar el ojo entrega el texto.
+- El ojo de los campos de PIN dice «Mostrar PIN» / «Ocultar PIN» en las dos plataformas (`etiquetaOjo` en `TextosSesion.kt`).
+- P21: «Control» bajo el ícono también en Android (`nombre_icono` en `MainActivity`). El nombre completo se cortaba a «AvantCode C…»; se conserva en los ajustes del sistema y en la tienda.
+- P16: propuesta C13 en `backend-changes/control.md`, por aprobar. No se tocó el backend.
+- PR #6 fusionado en `nativa` por el usuario. Su CI había fallado por un 429 de Maven Central; pasó al relanzarlo.
+
+**Problemas y solución**
+- TalkBack decía el texto real al escribir, borrar y mover el cursor («Demo993. End of field»). `OutlinedSecureTextField` (Compose 1.13.1) solo tapa lo que dibuja. El campo de contraseña de Wi-Fi de Android dice «Bullet» en los mismos pasos.
+- `FlujoRegistrosUITests` estaba desactualizada y falló varias veces antes de pasar: «¿Guardar contraseña?» tapaba la pantalla, el motivo de la corrección quedó bajo el botón fijo de SP-06B y, con la Mac cargada, se perdían toques. Se arreglaron las pruebas, no la app (`descartarGuardarContrasena` y `enfocarYEscribir` en `Ayudas.swift`).
+
+**Verificación**
+- `testAndroidHostTest` → 245 de Control + 9 de `core`, 0 fallos. `:apps:control:androidApp:assembleLocalDebug` → OK.
+- Emulador con TalkBack y `control-falso.js`: en el inicio de sesión dice «Bullet» y «Bullet deleted»; en la hoja del PIN el árbol de accesibilidad solo tiene puntos. Entrar y guardar el PIN funcionan con el valor real.
+- iPhone 18 Pro (simulador): `testPrimerAccesoYCambioDeContrasena` en verde a la primera; `FlujoRegistrosUITests` 2/2 (con las etiquetas del ojo) después de arreglar las pruebas.
+- Sin probar: guardar y rellenar con un gestor de contraseñas real (en el código de Compose usa un campo aparte, `fillableData`), el teclado del kiosco con TalkBack y la app en un teléfono real.
+
+## 2026-12-29 · SP-06 Pruebas de iOS pendientes y corrección de docs
+**Hecho**
+- Se corrieron las dos pruebas que faltaban tras el cambio del 2026-12-27: `iosSimulatorArm64Test` y `FlujoEmpresaDemoUITests`.
+- `FlujoEmpresaDemoUITests` inicia sesión con `enfocarYEscribir`, como `FlujoRegistrosUITests`.
+- `ESTADO.md` (fila de SP-01: el CI ya corre), `HANDOFF.md` y el README de pruebas locales corregidos.
+
+**Problemas y solución**
+- Primera corrida, 2 de 4: la siembra era del 15 de diciembre y Registros solo muestra 14 días, así que no había corrección aprobada ni rechazados. Se agregó por la API local el mismo historial ficticio con fechas del 27 y 28, sin borrar la base.
+- Segunda corrida (solo esas dos): `testMarcajesRechazados` falló porque «Correo» perdió el foco. Se arregló la prueba, no la app.
+
+**Verificación**
+- `iosSimulatorArm64Test` → 245 de Control + 9 de `core`, 0 fallos.
+- `FlujoEmpresaDemoUITests` (iPhone 18 Pro, backend local) → 4/4 en la tercera corrida.

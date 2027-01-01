@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">AvantCode Control</string>
+    <!-- Bajo el ícono, igual que en iOS: el nombre completo no cabe y se cortaba («AvantCode C…»). -->
+    <string name="nombre_icono">Control</string>
 </resources>

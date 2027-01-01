@@ -5,6 +5,14 @@ import kotlin.test.assertEquals
 
 class TextosPerfilTest {
     @Test
+    fun elOjoDiceSiEsPinOContrasena() {
+        assertEquals("Mostrar contraseña", etiquetaOjo(visible = false, esPin = false))
+        assertEquals("Ocultar contraseña", etiquetaOjo(visible = true, esPin = false))
+        assertEquals("Mostrar PIN", etiquetaOjo(visible = false, esPin = true))
+        assertEquals("Ocultar PIN", etiquetaOjo(visible = true, esPin = true))
+    }
+
+    @Test
     fun nombresDeRolComoEnLaWeb() {
         assertEquals("Dueño", nombreRol("dueno"))
         assertEquals("Administrador", nombreRol("administrador"))

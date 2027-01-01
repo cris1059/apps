@@ -19,30 +19,15 @@ final class FlujoEmpresaDemoUITests: XCTestCase {
         }
         let c = app.textFields["Correo"]
         XCTAssertTrue(c.waitForExistence(timeout: 15))
-        c.tap()
         // La app recuerda el último correo: se borra antes de escribir.
+        var borrar = ""
         if let v = c.value as? String, !v.isEmpty, v != "Correo" {
-            c.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count))
+            borrar = String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)
         }
-        c.typeText(correo)
-        let s = app.secureTextFields["Contraseña"]
-        s.tap()
-        s.typeText(contrasena)
+        enfocarYEscribir(c, borrar + correo)
+        enfocarYEscribir(app.secureTextFields["Contraseña"], contrasena)
         app.buttons["Entrar"].tap()
         descartarGuardarContrasena(app)
-    }
-
-    /// iOS ofrece «¿Guardar contraseña?» al entrar (los campos declaran usuario y contraseña).
-    /// Si aparece, tapa la pestaña que la prueba quiere tocar: se descarta.
-    private func descartarGuardarContrasena(_ app: XCUIApplication) {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for fuente in [app, springboard] {
-            let ahoraNo = fuente.buttons["Ahora no"]
-            if ahoraNo.waitForExistence(timeout: 3) {
-                ahoraNo.tap()
-                return
-            }
-        }
     }
 
     func testEmpleadoConCorreccionAprobada() {

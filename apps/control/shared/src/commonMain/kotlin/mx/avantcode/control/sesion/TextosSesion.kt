@@ -34,6 +34,14 @@ const val BOTON_VOLVER_ENTRAR = "Volver a iniciar sesión"
 // Mostrar u ocultar la contraseña (etiqueta del botón del ojo)
 const val MOSTRAR_CONTRASENA = "Mostrar contraseña"
 const val OCULTAR_CONTRASENA = "Ocultar contraseña"
+const val MOSTRAR_PIN = "Mostrar PIN"
+const val OCULTAR_PIN = "Ocultar PIN"
+
+/** Lo que lee el lector de pantalla en el botón del ojo. */
+fun etiquetaOjo(visible: Boolean, esPin: Boolean): String = when {
+    esPin -> if (visible) OCULTAR_PIN else MOSTRAR_PIN
+    else -> if (visible) OCULTAR_CONTRASENA else MOSTRAR_CONTRASENA
+}
 
 // Dos pasos
 const val TITULO_DOS_PASOS = "Verificación en dos pasos"
